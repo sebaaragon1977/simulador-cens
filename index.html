@@ -1843,9 +1843,9 @@ const headSchem = new THREE.Group(); patientG.add(headSchem);   // cabeza esquem
   bel([0, -62, 8], [112, 40, 58], drapeMat);
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(240, 380), drapeMat); sheet.position.set(0, -260, 20); body.add(sheet);
   const tableM = new THREE.MeshStandardMaterial({ color: 0x3d6b7a, roughness: 0.7, metalness: 0.1 });
-  const top = new THREE.Mesh(new THREE.BoxGeometry(170, 560, 26), tableM); top.position.set(0, -190, -108); body.add(top);
-  const rest = new THREE.Mesh(new THREE.BoxGeometry(150, 150, 22), restMat); rest.position.set(0, 60, -186); patientG.add(rest);   // cabezal bajo el occipucio
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(90, 140, 70), restMat); ped.position.set(0, -280, -156); body.add(ped);       // pedestal de la camilla
+  const top = new THREE.Mesh(new THREE.BoxGeometry(170, 560, 26), tableM); top.position.set(0, -190, -108); top.name = 'camilla'; body.add(top);
+  const rest = new THREE.Mesh(new THREE.BoxGeometry(150, 150, 22), restMat); rest.position.set(0, 60, -186); rest.name = 'cabezal'; patientG.add(rest);   // cabezal bajo el occipucio
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(90, 140, 70), restMat); ped.position.set(0, -280, -156); ped.name = 'pedestal'; body.add(ped);       // pedestal de la camilla
 }
 patientG.traverse(o => o.layers.set(WORLD_LAYER));
 /* ---- Cara realista del paciente (Meshy, 31 mil triángulos, texturas PBR): se carga al entrar en VR ----
@@ -1864,7 +1864,11 @@ async function loadHead() {
       m.layers.set(WORLD_LAYER);
       if (m.isMesh) { const mt = m.material; mt.transparent = true; mt.opacity = 1; mt.metalness = 0; mt.envMapIntensity = 0; HEAD.mats.push(mt); }
     });
-    patientG.add(o); HEAD.obj = o; headSchem.visible = false; updatePatient();
+    patientG.add(o); HEAD.obj = o; headSchem.visible = false;
+    // la cabeza real es más larga que la esquemática (occipucio con gorro en z −214): bajar cabezal y camilla
+    patientG.getObjectByName('cabezal').position.z = -225;
+    for (const k of ['camilla', 'pedestal']) patientG.getObjectByName(k).position.z -= 28;
+    updatePatient();
   } catch (e) { console.warn('No se pudo cargar la cara del paciente:', e); }
   HEAD.loading = false;
 }

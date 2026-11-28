@@ -1481,43 +1481,182 @@ const hemi = new THREE.HemisphereLight(0xdde6ff, 0x302820, 1.1); hemi.visible = 
 hemi.layers.enable(WORLD_LAYER);   // las luces respetan las capas: así el quirófano queda iluminado aunque se oculte la maqueta
 
 /* ============================== INSTRUMENTO ============================== */
-const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.55, roughness: 0.28 });
+// v28 · Instrumental realista: acero quirúrgico PBR (metal pleno con reflejos del campo, surcos finos de pulido
+// longitudinal, anisotropía y rayitas de uso), aislante con laca brillante y puntas rehechas según catálogos:
+// Freer de 4,5–5 mm con hoja en lágrima y filo fino, bipolar con puntas desnudas de ~0,5 mm (con tinte de calor y
+// escara), aguja monopolar aislada, aspirador tipo Frazier con labio redondeado y palpador bolita acodado.
+const INSTR_MATS = [];   // su reflejo se ajusta según la distancia a la luz del endoscopio (updateInstrLight)
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+function cvTex(w, h, draw, srgb) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAX_ANISO;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// Surcos de pulido a lo largo del instrumento (eje v de la textura) + rayitas sueltas → mapa normal y de rugosidad
+function brushedMaps(seed, depth, scratches) {
+  const N = 256, R = rng(seed), h = new Float32Array(N * N);
+  // surcos de rectificado alrededor del instrumento (filas de la textura): el brillo se estira a lo largo del eje
+  const oct = [[1, 0.45], [3, 0.3], [11, 0.25]].map(([w, a]) => ({ w, a, c: Array.from({ length: N / w | 0 }, () => R()) }));
+  const along = Array.from({ length: 8 }, () => R());
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0;
+    for (const o of oct) { const f = y / o.w, i0 = Math.floor(f), t = f - i0, n = o.c.length; v += o.a * (o.c[i0 % n] * (1 - t) + o.c[(i0 + 1) % n] * t); }
+    const fx = x / N * 8, j = Math.floor(fx), tx = fx - j; v += 0.06 * (along[j % 8] * (1 - tx) + along[(j + 1) % 8] * tx) * Math.sin(y * 0.9);
+    h[y * N + x] = v;
+  }
+  const scr = new Float32Array(N * N);
+  for (let k = 0; k < scratches; k++) {
+    const x0 = R() * N, y0 = R() * N, len = 15 + R() * 110, ang = (R() - 0.5) * 1.2, d = 0.5 + R();
+    for (let s = 0; s < len; s++) { const x = Math.floor(x0 + Math.sin(ang) * s) & (N - 1), y = Math.floor(y0 + Math.cos(ang) * s) & (N - 1); h[y * N + x] -= 0.35 * d; scr[y * N + x] = 1; }
+  }
+  const at = (x, y) => h[(y & (N - 1)) * N + (x & (N - 1))];
+  const nrm = cvTex(N, N, g => {
+    const im = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const nx = -(at(x + 1, y) - at(x - 1, y)) * depth * 0.5, ny = -(at(x, y + 1) - at(x, y - 1)) * depth, l = Math.hypot(nx, ny, 1), i = (y * N + x) * 4;
+      im.data[i] = (nx / l * 0.5 + 0.5) * 255; im.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; im.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; im.data[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  });
+  const rgh = cvTex(N, N, g => {
+    const im = g.createImageData(N, N);
+    for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, 0.78 + 0.28 * (h[i] - 0.5) + 0.35 * scr[i])) * 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+  });
+  return { n: nrm, r: rgh };
+}
+const BRUSH = { fine: brushedMaps(11, 1.3, 9), coarse: brushedMaps(23, 2.6, 40), bead: brushedMaps(37, 0.8, 0) };
+// Entorno que se refleja en el metal: mucosa rosada-roja con zonas más claras (lo que ve el instrumento dentro de la fosa)
+const INSTR_ENV = (() => {
+  const t = cvTex(512, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#6e2420'); gr.addColorStop(0.45, '#b9574d'); gr.addColorStop(0.6, '#c9675b'); gr.addColorStop(1, '#4a1411');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const R = rng(7);
+    for (let k = 0; k < 220; k++) {
+      const x = R() * w, y = h * (0.1 + 0.8 * R()), rr = 5 + R() * 42, u = R();
+      const col = u < 0.12 ? 'rgba(255,240,226,0.65)' : u < 0.25 ? 'rgba(255,205,190,0.4)' : u < 0.65 ? 'rgba(214,104,94,0.35)' : 'rgba(60,8,8,0.45)';
+      for (const dx of [-w, 0, w]) { const c = g.createRadialGradient(x + dx, y, 0, x + dx, y, rr); c.addColorStop(0, col); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(x + dx - rr, y - rr, 2 * rr, 2 * rr); }
+    }
+  }, true);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); return env;
+})();
+function steelMat(o = {}) {
+  const b = BRUSH[o.brush || 'fine'], ns = o.ns ?? 0.4;
+  const m = new THREE.MeshPhysicalMaterial({
+    color: o.color ?? 0xc6cace, metalness: 1, roughness: o.rough ?? 0.3, roughnessMap: b.r, normalMap: b.n, normalScale: new THREE.Vector2(ns, ns),
+    anisotropy: o.aniso ?? 0.55, anisotropyRotation: Math.PI / 2, envMap: INSTR_ENV, envMapIntensity: 1, map: o.map || null, side: o.side || THREE.FrontSide
+  });
+  m.userData.envK = (o.env ?? 1) * 0.6; INSTR_MATS.push(m); return m;
+}
+function coatMat(color, o = {}) {   // aislante: laca plástica brillante (clearcoat) sobre el metal
+  const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: o.rough ?? 0.4, clearcoat: 1, clearcoatRoughness: o.cc ?? 0.1, envMap: INSTR_ENV, envMapIntensity: 1 });
+  m.userData.envK = o.env ?? 0.7; INSTR_MATS.push(m); return m;
+}
+// Malla por secciones transversales a lo largo de z (z = 0 en la punta, +z hacia el mango). sec(t) → { z, p(θ) → [x, y] }
+function loftGeom(nS, nP, sec, capEnd) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= nS; i++) { const t = i / nS, s = sec(t); for (let j = 0; j <= nP; j++) { const p = s.p((j % nP) / nP * 2 * Math.PI); pos.push(p[0], p[1], s.z); uv.push(j / nP, t); } }
+  for (let i = 0; i < nS; i++) for (let j = 0; j < nP; j++) { const a = i * (nP + 1) + j, b = a + nP + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  if (capEnd) {   // tapa plana en el extremo del mango
+    const c = pos.length / 3, last = nS * (nP + 1); let cx = 0, cy = 0;
+    for (let j = 0; j < nP; j++) { cx += pos[(last + j) * 3]; cy += pos[(last + j) * 3 + 1]; }
+    pos.push(cx / nP, cy / nP, pos[last * 3 + 2]); uv.push(0.5, 1);
+    for (let j = 0; j < nP; j++) idx.push(last + j, c, last + j + 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal;   // costura sin quiebre: promedia la primera y la última columna de cada anillo
+  for (let i = 0; i <= nS; i++) { const a = i * (nP + 1), b = a + nP, v = V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); }
+  return g;
+}
+const sstep = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
+const supEll = (a, b, e) => th => { const c = Math.cos(th), s = Math.sin(th); return [a * Math.sign(c) * Math.pow(Math.abs(c), 2 / e), b * Math.sign(s) * Math.pow(Math.abs(s), 2 / e)]; };
+function latheZ(pts, seg) {   // perfil [[r, z], ...] girado alrededor del eje z del instrumento
+  return new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg || 32).rotateX(Math.PI / 2);
+}
+
+// Acero satinado general (pinzas, Freer, aspirador), pulido espejo (bolita, puntas bipolares, hojas) y arenado (vástagos)
+const steel = steelMat({ rough: 0.33, aniso: 0.4 });
+const steelPolish = steelMat({ rough: 0.12, ns: 0.15, aniso: 0.3, color: 0xd2d6da });
+const shaftSteel = steelMat({ brush: 'bead', rough: 0.46, ns: 0.5, aniso: 0, color: 0xa4aab1, env: 0.8 });
+const insBlue = coatMat(0x22489a);
+const insYellow = coatMat(0xb8962e, { rough: 0.4 });
 const instr = new THREE.Group(); scene.add(instr);
-const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1, 16).rotateX(Math.PI / 2).translate(0, 0, 0.5), steel);
+const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1, 24).rotateX(Math.PI / 2).translate(0, 0, 0.5), shaftSteel);
 shaft.position.z = 4.5; shaft.scale.z = 140; instr.add(shaft);
+const SHAFT_Z = { freer: 6.2 };   // donde empieza el vástago (mm desde la punta) si no es 4,5
 const pinza = new THREE.Group(); instr.add(pinza);
 const lowJaw = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.5).translate(0, -0.35, 2.25), steel); pinza.add(lowJaw);
 const upPivot = new THREE.Group(); upPivot.position.set(0, 0, 4.5); pinza.add(upPivot);
 const upJaw = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.5).translate(0, 0.35, -2.25), steel); upPivot.add(upJaw);
 const drill = new THREE.Group(); instr.add(drill);
-const burr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), new THREE.MeshStandardMaterial({ color: 0xd9c27a, metalness: 0.6, roughness: 0.45, flatShading: true }));
+const burrMat = new THREE.MeshStandardMaterial({ color: 0xe0c77e, metalness: 0.85, roughness: 0.42, flatShading: true, envMap: INSTR_ENV });
+burrMat.userData.envK = 0.9; INSTR_MATS.push(burrMat);
+const burr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), burrMat);
 drill.add(burr);
-drill.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 4.5, 12).rotateX(Math.PI / 2).translate(0, 0, 2.25), steel));
-const shaftSteel = new THREE.MeshStandardMaterial({ color: 0x737a82, metalness: 0.6, roughness: 0.5 });
-const insBlue = new THREE.MeshStandardMaterial({ color: 0x1d3f86, roughness: 0.6 });
-const insYellow = new THREE.MeshStandardMaterial({ color: 0x9c7a1c, roughness: 0.6 });
+drill.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 4.5, 16).rotateX(Math.PI / 2).translate(0, 0, 2.25), steelPolish));
+
+// ---- Bipolar: dos ramas aisladas (laca azul) con puntas desnudas de ~0,5 mm, cara interna plana; tinte de calor y escara ----
+const heatTex = cvTex(64, 128, (g, w, h) => {   // v = 0 (abajo del lienzo) = punta
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#f4f5f6'); gr.addColorStop(0.45, '#eeeae2'); gr.addColorStop(0.66, '#dcc48e'); gr.addColorStop(0.8, '#b78f5d'); gr.addColorStop(0.9, '#7f6f8f'); gr.addColorStop(1, '#5a5866');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const R = rng(5);
+  for (let k = 0; k < 90; k++) { const y = h * (0.82 + 0.18 * Math.pow(R(), 0.6)), x = R() * w, r = 0.8 + R() * 2.6; g.fillStyle = `rgba(${40 + R() * 30 | 0},${18 + R() * 12 | 0},${10 + R() * 8 | 0},${0.55 + R() * 0.4})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+}, true);
+const bipTipMat = steelMat({ rough: 0.16, ns: 0.2, aniso: 0.35, map: heatTex, color: 0xd0d3d6 });
+const tineSec = (inset, z0, z1) => t => {
+  const z = z0 + (z1 - z0) * t, k = Math.min(1, z / 4.6);
+  const cap = z < 0.3 ? Math.sqrt(Math.max(0.02, 1 - ((0.3 - z) / 0.3) ** 2)) : 1;   // extremo redondeado
+  const a = (0.26 + 0.24 * k) * cap + inset, b = (0.19 + 0.13 * k) * cap + inset;
+  return { z, p: supEll(a, b, 3.2) };
+};
 const bip = new THREE.Group(); instr.add(bip);
 for (const sx of [-0.55, 0.55]) {
-  const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 4.6, 10).rotateX(Math.PI / 2).translate(0, 0, 2.3), steel);
+  const tine = new THREE.Group();
+  tine.add(new THREE.Mesh(loftGeom(28, 20, tineSec(0, 0, 1.75)), bipTipMat));                 // punta desnuda
+  tine.add(new THREE.Mesh(loftGeom(30, 20, tineSec(0.05, 1.6, 4.7), true), insBlue));        // rama aislada
+  tine.add(new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.05, 6, 20).scale(1.12, 0.78, 1).translate(0, 0, 1.62), insBlue));   // borde del aislante
   tine.position.x = sx; tine.rotation.y = -sx * 0.06; bip.add(tine);
 }
+
+// ---- Monopolar: vaina aislante que se afina hacia una aguja desnuda de punta roma ----
 const mono = new THREE.Group(); instr.add(mono);
-mono.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 4.5, 10).rotateX(Math.PI / 2).translate(0, 0, 2.25), steel));
-mono.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), steel));
+mono.add(new THREE.Mesh(latheZ([[0.2, 1.08], [0.32, 1.12], [0.42, 1.3], [0.5, 1.9], [0.8, 3.4], [1.1, 4.6], [1.1, 4.8]], 28), insYellow));
+mono.add(new THREE.Mesh(latheZ([[0, -0.02], [0.07, 0.0], [0.11, 0.06], [0.13, 0.2], [0.16, 0.7], [0.2, 1.2]], 18), steelMat({ rough: 0.24, color: 0x9a9da3, aniso: 0.2, ns: 0.2 })));
+
+// ---- Aspirador tipo Frazier: tubo de 2 mm con labio redondeado y luz oscura ----
 const asp = new THREE.Group(); instr.add(asp);
-asp.add(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 4.5, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 2.25), new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.55, roughness: 0.3, side: THREE.DoubleSide })));
-const aspHole = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), new THREE.MeshBasicMaterial({ color: 0x050505 })); aspHole.position.z = 0.4; asp.add(aspHole);
+{
+  // labio: de la pared interna (r 0,72) por la boca hasta la pared externa (r 1,0)
+  const prof = [[0.72, 0.15]]; for (let k = 1; k < 10; k++) { const a = Math.PI + k / 10 * Math.PI; prof.push([0.86 + 0.14 * Math.cos(a), 0.15 + 0.15 * Math.sin(a)]); }
+  prof.push([1.0, 0.15], [1.0, 4.7]);
+  asp.add(new THREE.Mesh(latheZ(prof, 32), steel));
+  asp.add(new THREE.Mesh(latheZ([[0.72, 2.6], [0.72, 0.15]], 24), steelMat({ rough: 0.5, color: 0x5a5e63, env: 0.25, aniso: 0 })));   // pared interna
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.72, 24).rotateY(Math.PI).translate(0, 0, 1.4), new THREE.MeshBasicMaterial({ color: 0x0a0303 }));
+  hole.material.side = THREE.DoubleSide; asp.add(hole);
+}
+const aspHole = asp.children[2];
+
 const retroM = new THREE.Group(); instr.add(retroM);   // pinza retrógrada: gancho cuya mordida mira hacia la óptica
 retroM.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 0.9).translate(0, 0.7, 0.2), steel));
 retroM.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 3.2).translate(0, 1.6, 1.9), steel));
 const retroJaw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 3.0).translate(0, 0, 1.5), steel); retroJaw.position.set(0, -0.2, 0.3); retroM.add(retroJaw);
-const ballM = new THREE.Group(); instr.add(ballM);    // palpador bolita: vástago fino acodado con punta esférica
-ballM.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), steel));
-{ const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4, 10).rotateX(Math.PI / 2).translate(0, 0, 2), steel); neck.rotation.x = -0.5; ballM.add(neck); }
+
+// ---- Palpador bolita: bolita pulida de 1,7 mm en un vástago fino acodado ----
+const ballM = new THREE.Group(); instr.add(ballM);
+ballM.add(new THREE.Mesh(new THREE.SphereGeometry(0.85, 28, 20), steelPolish));
+{
+  const crv = new THREE.CatmullRomCurve3([V(0, 0, 5.8), V(0, 0, 4.6), V(0, 0.32, 3.4), V(0, 0.8, 2.1), V(0, 0.82, 1.0), V(0, 0.4, 0.3), V(0, 0, 0)]);
+  ballM.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 64, 0.37, 14), steelMat({ rough: 0.22, ns: 0.05, aniso: 0 })));   // (el tubo tiene la u a lo largo: sin surcos)
+}
+
 const portaM = new THREE.Group(); instr.add(portaM);   // porta-agujas con aguja curva y hilo reabsorbible
 { const thread = new THREE.MeshStandardMaterial({ color: 0x8a5cff, roughness: 0.5, emissive: 0x2a1060 });
   for (const yy of [-0.22, 0.22]) portaM.add(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 2.6).translate(0, yy, 1.3), steel));
-  const ndl = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.075, 6, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0xe8edf2, metalness: 0.9, roughness: 0.15 }));
+  const ndl = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.075, 6, 20, Math.PI), steelPolish);
   ndl.position.set(0, -0.3, 2.55); portaM.add(ndl);
   portaM.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6).rotateX(Math.PI / 2).translate(-1.05, -0.3, -0.5), thread)); }
 
@@ -1525,8 +1664,8 @@ const portaM = new THREE.Group(); instr.add(portaM);   // porta-agujas con aguja
 const scalpelM = new THREE.Group(); instr.add(scalpelM);
 { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(1.05, 1.0, 0.95, 2.4); sh.lineTo(0.1, 3.4); sh.lineTo(-0.25, 3.4); sh.lineTo(-0.25, 0.5); sh.lineTo(0, 0);
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.09, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, 0.045, 0);
-  scalpelM.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe4ea, metalness: 0.9, roughness: 0.12 })));
-  scalpelM.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.2, 12).rotateX(Math.PI / 2).translate(0, 0, 3.9), steel)); }
+  scalpelM.add(new THREE.Mesh(g, steelMat({ rough: 0.1, ns: 0.1, aniso: 0.2, color: 0xd4d8dc })));
+  scalpelM.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.2, 16).rotateX(Math.PI / 2).translate(0, 0, 3.9), steel)); }
 // Shaver / microdebridador (según fotos de hojas tipo Tricut): tubo externo de 4 mm con punta roma cerrada y ventana lateral
 // de bordes aserrados; adentro, el tubo de la cuchilla con su propia ventana dentada que oscila y corta contra el borde externo.
 // La ventana mira a +y; la luz de aspiración (oscura) se ve cuando las dos ventanas coinciden.
@@ -1534,24 +1673,24 @@ const shaverM = new THREE.Group(); instr.add(shaverM);
 const shaverBlade = new THREE.Group();
 const SHAV_WIN = V(0, 2.0, 2.1);   // centro de la ventana (coordenadas del instrumento)
 function serratedTube(rO, rI, z0, z1, w0, amp, nTeeth) {   // tubo con espesor y ventana a +y de borde aserrado
-  const nz = 72, nf = 36, pos = [], idx = [];
+  const nz = 72, nf = 36, pos = [], idx = [], uvs = [];
   const w = z => { const f = (z - z0) / (z1 - z0) * nTeeth; return w0 - amp * (f - Math.floor(f)); };   // diente de sierra
   const P = (r, f, z) => [r * Math.sin(f), r * Math.cos(f), z];
   const grid = (r, flip) => {
     const b = pos.length / 3;
-    for (let i = 0; i <= nz; i++) { const z = z0 + (z1 - z0) * i / nz, a = w(z); for (let j = 0; j <= nf; j++) pos.push(...P(r, a + (2 * Math.PI - 2 * a) * j / nf, z)); }
+    for (let i = 0; i <= nz; i++) { const z = z0 + (z1 - z0) * i / nz, a = w(z); for (let j = 0; j <= nf; j++) { pos.push(...P(r, a + (2 * Math.PI - 2 * a) * j / nf, z)); uvs.push(j / nf, i / nz); } }
     for (let i = 0; i < nz; i++) for (let j = 0; j < nf; j++) { const a = b + i * (nf + 1) + j, c = a + nf + 1; flip ? idx.push(a, a + 1, c, a + 1, c + 1, c) : idx.push(a, c, a + 1, a + 1, c, c + 1); }
   };
   grid(rO, false); grid(rI, true);
   for (const side of [0, 1]) {   // cara de corte del borde (une la pared externa con la interna)
     const b = pos.length / 3;
-    for (let i = 0; i <= nz; i++) { const z = z0 + (z1 - z0) * i / nz, a = w(z), f = side ? 2 * Math.PI - a : a; pos.push(...P(rO, f, z), ...P(rI, f, z)); }
+    for (let i = 0; i <= nz; i++) { const z = z0 + (z1 - z0) * i / nz, a = w(z), f = side ? 2 * Math.PI - a : a; pos.push(...P(rO, f, z), ...P(rI, f, z)); uvs.push(0, i / nz, 0.05, i / nz); }
     for (let i = 0; i < nz; i++) { const a = b + i * 2; side ? idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-{ const out = new THREE.MeshStandardMaterial({ color: 0xe4e8ec, metalness: 0.6, roughness: 0.22 });
-  const inner = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 0.65, roughness: 0.15 });
+{ const out = steelMat({ rough: 0.26, aniso: 0.6, color: 0xc8ccd0 });           // tubo externo satinado
+  const inner = steelMat({ rough: 0.1, ns: 0.15, aniso: 0.3, color: 0xc0c5ca });  // cuchilla interna pulida
   const lumen = new THREE.MeshBasicMaterial({ color: 0x1a0b09, side: THREE.BackSide });
   shaverM.add(new THREE.Mesh(serratedTube(2, 1.82, 0.55, 3.75, Math.PI * 0.31, Math.PI * 0.1, 6), out));                                    // ventana externa aserrada
   shaverM.add(new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 18, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 12.75), out));          // vástago
@@ -1566,13 +1705,22 @@ function serratedTube(rO, rI, z0, z1, w0, amp, nTeeth) {   // tubo con espesor y
   shaverM.add(shaverBlade);
   // banda con la marca en el vástago
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const cx = cv.getContext('2d');
-  cx.fillStyle = '#c9ced4'; cx.fillRect(0, 0, 512, 64); cx.fillStyle = '#1b2a4a'; cx.font = 'bold 40px Arial, sans-serif'; cx.textBaseline = 'middle';
+  cx.fillStyle = '#e8ebee'; cx.fillRect(0, 0, 512, 64); cx.fillStyle = '#2a3038'; cx.font = 'bold 40px Arial, sans-serif'; cx.textBaseline = 'middle';
   for (let k = 0; k < 2; k++) cx.fillText('XOMED', 30 + k * 256, 34);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-  shaverM.add(new THREE.Mesh(new THREE.CylinderGeometry(2.03, 2.03, 6, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 9.5), new THREE.MeshStandardMaterial({ map: tx, metalness: 0.5, roughness: 0.35 }))); }
+  shaverM.add(new THREE.Mesh(new THREE.CylinderGeometry(2.03, 2.03, 6, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 9.5), steelMat({ map: tx, rough: 0.3, color: 0xd0d3d6, aniso: 0.4 }))); }
+// ---- Espátula de Freer: hoja en lágrima de 4,6 mm con filo fino, levemente cóncava y curvada, cuello que se vuelve redondo ----
 const freerM = new THREE.Group(); instr.add(freerM);
-freerM.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 5.2).translate(0, 0, 3.0), steel));
-freerM.add(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.28, 20).translate(0, 0, 0.45), steel));
+freerM.add(new THREE.Mesh(loftGeom(64, 36, t => {
+  const z = t * 6.4; let a, b;
+  if (z < 2.3) { const q = (2.3 - z) / 2.3; a = 2.3 * Math.sqrt(Math.max(0.0004, 1 - q * q)); b = 0.07 + 0.2 * (1 - q); }   // punta redondeada, filo fino
+  else if (z < 4.6) { const s = sstep((z - 2.3) / 2.3); a = 2.3 - 1.4 * s; b = 0.27 + 0.26 * s; }                         // hoja que se angosta
+  else { const s = sstep((z - 4.6) / 1.8); a = 0.9 + 0.2 * s; b = 0.53 + 0.57 * s; }                                        // cuello → sección redonda
+  const bend = 0.012 * (6.4 - z) * (6.4 - z), cup = 0.035 * (1 - sstep((z - 3.5) / 2.5));
+  const e = 2 + 0.6 * (1 - sstep((z - 4.6) / 1.8));   // sección lenticular que se redondea
+  const f = supEll(a, b, e);
+  return { z, p: th => { const [x, y] = f(th); return [x, y + cup * x * x - bend]; } };
+}, true), steel));
 instr.traverse(o => o.layers.enable(WORLD_LAYER));
 let using = false, freerGrab = null, lastFx = 0, suctionOn = false;
 const suctionTipL = new THREE.Vector3();
@@ -1672,8 +1820,9 @@ const patientG = new THREE.Group(); scene.add(patientG); patientG.visible = fals
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8ae94, roughness: 0.75, transparent: true, opacity: 1 });
 const drapeMat = new THREE.MeshStandardMaterial({ color: 0x3d7c68, roughness: 0.9, transparent: true, opacity: 1, side: THREE.DoubleSide });
 const restMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.6, metalness: 0.2 });
+const headSchem = new THREE.Group(); patientG.add(headSchem);   // cabeza esquemática: queda hasta que carga la cara realista (Meshy)
 {
-  const ell = (r, c, rad, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), m); o.scale.set(...rad); o.position.set(...c); patientG.add(o); return o; };
+  const ell = (r, c, rad, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), m); o.scale.set(...rad); o.position.set(...c); headSchem.add(o); return o; };
   ell(1, [0, 62, -78], [74, 86, 98], skinMat);           // cráneo
   ell(1, [0, 22, -42], [66, 56, 58], skinMat);           // macizo facial
   ell(1, [0, -32, -38], [50, 40, 50], skinMat);          // mandíbula y mentón
@@ -1684,9 +1833,9 @@ const restMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.6
   { // pirámide nasal externa
     const g = new THREE.BufferGeometry(), v = [0, 64, 22, -15, 6, 20, 15, 6, 20, 0, 12, 42, 0, 6, 26];
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex([0, 1, 3, 0, 3, 2, 1, 4, 3, 3, 4, 2, 0, 2, 1]); g.computeVertexNormals();
-    const n = new THREE.Mesh(g, skinMat); n.material.side = THREE.DoubleSide; patientG.add(n);
+    const n = new THREE.Mesh(g, skinMat); n.material.side = THREE.DoubleSide; headSchem.add(n);
   }
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(50, 56, 120, 32), skinMat); neck.position.set(0, -100, -95); patientG.add(neck);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(50, 56, 120, 32), skinMat); neck.position.set(0, -100, -95); headSchem.add(neck);
   // el cuerpo no gira con la cabeza: grupo con giro opuesto alrededor del eje del cuello
   const body = new THREE.Group(); body.position.set(0, -110, -95); body.rotation.y = -15 * Math.PI / 180; patientG.add(body);
   const bel = (c, r, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), m); o.scale.set(...r); o.position.set(...c); body.add(o); return o; };
@@ -1699,13 +1848,34 @@ const restMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.6
   const ped = new THREE.Mesh(new THREE.BoxGeometry(90, 140, 70), restMat); ped.position.set(0, -280, -156); body.add(ped);       // pedestal de la camilla
 }
 patientG.traverse(o => o.layers.set(WORLD_LAYER));
+/* ---- Cara realista del paciente (Meshy, 31 mil triángulos, texturas PBR): se carga al entrar en VR ----
+   El .glb ya viene en coordenadas de la maqueta (mm; +x izquierda del paciente, +y superior, +z anterior),
+   alineado por subnasal, punta nasal, nasion y mentón a la fosa nasal del simulador. */
+const HEAD = { url: 'modelos/cabeza_paciente.glb', obj: null, mats: [], loading: false };
+const orLamp = new THREE.DirectionalLight(0xfff6ec, 1.6); orLamp.position.set(0.4, 3, 0.6); orLamp.target.position.set(0, 1, -0.5);
+orLamp.layers.set(WORLD_LAYER); orLamp.visible = false; scene.add(orLamp, orLamp.target);   // lámpara scialítica (sólo en el quirófano)
+async function loadHead() {
+  if (HEAD.obj || HEAD.loading) return; HEAD.loading = true;
+  try {
+    const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+    const g = await new GLTFLoader().loadAsync(HEAD.url);
+    const o = g.scene;
+    o.traverse(m => {
+      m.layers.set(WORLD_LAYER);
+      if (m.isMesh) { const mt = m.material; mt.transparent = true; mt.opacity = 1; mt.metalness = 0; mt.envMapIntensity = 0; HEAD.mats.push(mt); }
+    });
+    patientG.add(o); HEAD.obj = o; headSchem.visible = false; updatePatient();
+  } catch (e) { console.warn('No se pudo cargar la cara del paciente:', e); }
+  HEAD.loading = false;
+}
 function updatePatient() {
   const on = state.vr && state.model !== 'ct'; patientG.visible = on; table.visible = state.vr && !on;
   if (!on) return;
   patientG.position.copy(anatomy.position); patientG.quaternion.copy(anatomy.quaternion);
   patientG.scale.set(Math.abs(anatomy.scale.x), anatomy.scale.y, anatomy.scale.z);
   const op = state.maqueta ? 0.22 : 1;   // con la maqueta visible, la cabeza se vuelve translúcida para ver la fosa por dentro
-  for (const m of [skinMat, drapeMat]) { m.opacity = op; m.depthWrite = op === 1; }
+  for (const m of [skinMat, drapeMat, ...HEAD.mats]) { m.opacity = op; m.depthWrite = op === 1; }
+  if (!HEAD.obj) loadHead();
 }
 /* ---- Ajustes VR: suavizado, fosas ---- */
 const VRSET = { smooth: 0.6, both: false };
@@ -1795,13 +1965,13 @@ function placeAnatomy() {
 renderer.xr.addEventListener('sessionstart', () => {
   if (window.censAccesoVR) window.censAccesoVR();
   setLiteLook(true);
-  state.vr = true; state.S = VR_S; state.scopeExt = 0; state.instrExt = 0; placeAnatomy(); vrRoom.visible = true; hemi.visible = true; amb.visible = false;
+  state.vr = true; state.S = VR_S; state.scopeExt = 0; state.instrExt = 0; placeAnatomy(); vrRoom.visible = true; hemi.visible = true; orLamp.visible = true; amb.visible = false;
   shaft.scale.z = 0.12 / VR_S - 4.5; endoCam.aspect = 4 / 3; endoCam.updateProjectionMatrix();
   document.body.classList.add('invr'); hudKey = '';
 });
 renderer.xr.addEventListener('sessionend', () => { patientG.visible = false;
   setLiteLook(false);
-  state.vr = false; state.S = 1; placeAnatomy(); vrRoom.visible = false; hemi.visible = false; amb.visible = true;
+  state.vr = false; state.S = 1; placeAnatomy(); vrRoom.visible = false; hemi.visible = false; orLamp.visible = false; amb.visible = true;
   shaft.scale.z = 140; onResize(); if (state.model === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 });
 
@@ -2308,6 +2478,11 @@ function updateInstrumentDesktop(dt) {
     }
   }
 }
+function updateInstrLight() {   // el metal refleja el campo según cuánto lo ilumina la fibra del endoscopio (cae con la distancia)
+  const d = instr.position.distanceTo(endoCam.position) / state.S;
+  const k = THREE.MathUtils.clamp(Math.pow(12 / Math.max(4, d), 1.2), 0.1, 1.3);
+  for (const m of INSTR_MATS) m.envMapIntensity = m.userData.envK * k;
+}
 function updateInstrumentCommon(dt) {
   pinza.visible = state.tool === 'pinza' || state.tool === 'grasp'; drill.visible = state.tool === 'drill';
   bip.visible = state.tool === 'bipolar'; mono.visible = state.tool === 'monopolar'; asp.visible = state.tool === 'aspirador'; freerM.visible = state.tool === 'freer';
@@ -2315,9 +2490,11 @@ function updateInstrumentCommon(dt) {
   if (state.tool === 'shaver') shaverBlade.rotation.z = using ? Math.sin(performance.now() / 22) * 1.4 : 0;
   if (PH6) shavFxUpdate(dt);
   retroM.visible = state.tool === 'retro'; ballM.visible = state.tool === 'ball'; portaM.visible = state.tool === 'suture';
-  { const thin = state.tool === 'ball' ? 0.4 : state.tool === 'suture' ? 0.6 : state.tool === 'shaver' ? 1.82 : 1; shaft.scale.x = shaft.scale.y = thin; }
+  { const thin = state.tool === 'ball' ? 0.4 : state.tool === 'suture' ? 0.6 : state.tool === 'shaver' ? 1.82 : state.tool === 'aspirador' ? 0.91 : 1; shaft.scale.x = shaft.scale.y = thin; }
+  shaft.position.z = SHAFT_Z[state.tool] || 4.5;
   retroJaw.rotation.x = jawClose > 0 ? 0 : 0.5;
-  shaft.material = state.tool === 'bipolar' ? insBlue : state.tool === 'monopolar' ? insYellow : shaftSteel;
+  shaft.material = state.tool === 'bipolar' ? insBlue : state.tool === 'monopolar' ? insYellow : ['aspirador', 'freer', 'ball', 'shaver'].includes(state.tool) ? steel : shaftSteel;
+  updateInstrLight();
   if (state.tool === 'bipolar') { const k = using ? 0.35 : 1; bip.children[0].position.x = -0.55 * k - 0.2; bip.children[1].position.x = 0.55 * k + 0.2; }
   updateToolAction(dt);
   if (state.vr) instr.visible = state.tool !== 'none';
@@ -5211,13 +5388,13 @@ renderer.setAnimationLoop(() => {
   frameN++;
   if (frameN % 5 === 0) { identify(); updateLabels(); if (state.model === 'ct') drawSlices(); else drawMaps(); if (state.vr) drawHUD(); }
   if (state.vr) {
-    hemi.visible = false;
+    hemi.visible = false; orLamp.visible = false;
     const old = renderer.getRenderTarget();
     renderer.xr.enabled = false;
     if (STEREO.on) { renderEndoEye(rt, -1); renderEndoEye(rtR, 1); } else renderEndoEye(rt, 0);
     renderer.setRenderTarget(old);
     renderer.xr.enabled = true;
-    hemi.visible = true;
+    hemi.visible = true; orLamp.visible = true;
     { // las cámaras de cada ojo heredan las capas de worldCam; capa 1 = sólo ojo izquierdo, capa 2 = sólo ojo derecho
       const xc = renderer.xr.getCamera(), m = worldCam.layers.mask;
       xc.layers.mask = m | 6; if (xc.cameras[0]) xc.cameras[0].layers.mask = m | 2; if (xc.cameras[1]) xc.cameras[1].layers.mask = m | 4;
@@ -5234,7 +5411,7 @@ setStereo(STEREO.on);
 $('#chkBoth').checked = VRSET.both; $('#chkBoth').onchange = e => setBoth(e.target.checked);
 $('#vrSmooth').value = VRSET.smooth; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%';
 $('#vrSmooth').oninput = e => { VRSET.smooth = +e.target.value; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%'; saveVRSet(); };
-window.__sim = { renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
+window.__sim = { instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
 </script>
 <script src="acceso.js"></script>
 <script src="pwa.js"></script>

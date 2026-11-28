@@ -116,6 +116,16 @@ En VR el monitor del endoscopio se ve en estéreo: cada ojo recibe una imagen to
 - **v27, paciente acostado:** en VR el paciente está boca arriba, mirando al techo, con la cabeza rotada 15° hacia la derecha. El cirujano queda a la derecha de la cabeza. La narina está delante del cirujano, a la altura de las manos (x −0,15, y 1,06, z −0,5). La torre con el monitor 3D está en diagonal a la izquierda (45°), casi de frente. A escala ×4 el tórax no entra en la sala: se dibujan cabeza, cuello, un campo y la camilla con cabezal. La TC usa la misma orientación.
 - **Salir de VR:** mantener apretado **Y** (mando izquierdo) 1,5 s; el aviso muestra la cuenta regresiva y si se suelta antes se cancela. Un toque corto de Y sigue mostrando u ocultando la maqueta. También se sale con el botón Meta (mando derecho) → Salir.
 
+## v28 · Instrumental realista y cara del paciente
+- **Acero quirúrgico PBR**: metal pleno que refleja el campo (mucosa rosada y roja) con surcos finos de rectificado alrededor del instrumento, brillo estirado a lo largo del eje (anisotropía) y rayitas de uso. El reflejo baja con la distancia a la luz del endoscopio, como en la cirugía real. Tres terminaciones: satinado (pinzas, Freer, aspirador), pulido espejo (bolita, puntas del bipolar, cuchilla del shaver, hojas) y arenado (vástagos).
+- **Bipolar**: dos ramas con aislante de laca azul brillante y puntas desnudas de ~0,5 mm con cara interna plana; las puntas tienen tinte de calor (pajizo → bronce → azulado) y puntitos de escara.
+- **Monopolar**: vaina aislante que se afina hacia una aguja desnuda de punta roma.
+- **Aspirador** tipo Frazier de 2 mm: labio redondeado, pared interna oscura y luz negra.
+- **Palpador bolita**: bolita pulida de 1,7 mm en un vástago fino acodado.
+- **Espátula de Freer**: hoja en lágrima de 4,6 mm (catálogos: 4,5–5 mm), filo fino en la punta, levemente cóncava y curvada, con cuello que pasa a sección redonda.
+- **Shaver**: tubo externo satinado, cuchilla interna pulida y ventana aserrada con sus dientes visibles.
+- **Cara del paciente (VR)**: cabeza y cuello realistas generados con Meshy (31 mil triángulos, texturas PBR, ojos cerrados y gorro de quirófano), alineados a la fosa nasal de la maqueta. Se cargan al entrar en VR (`modelos/cabeza_paciente.glb`); mientras tanto, o si no está el archivo, se ve el paciente esquemático. Lámpara scialítica que sólo ilumina el quirófano.
+
 ## Fantoma 7 · TC real con referencias (`?fantoma=7`)
 - **Base**: la TC real **CT-SCOPE P13** (paciente adulto), que se descarga en el navegador desde el repositorio original del dataset. Licencia CC BY-NC-ND 4.0: la TC no se guarda ni se redistribuye; en el repositorio sólo hay parámetros y medidas (`casos/fantoma7_P13.json`).
 - **Cornetes inferior y medio afinados** para entrar cómodo con el endoscopio: fila por fila se comprime el tejido hacia la pared lateral (el cornete conserva su forma, con mucosa y hueso, pero más angosto) y queda un corredor junto al tabique. Espacio libre en el meato común: de 0,6–1,4 mm de radio en la TC original a 2,3–3 mm. Los cortes de TC también muestran los cornetes afinados.

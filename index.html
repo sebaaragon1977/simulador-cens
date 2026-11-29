@@ -5899,6 +5899,7 @@ function botNow() {   // si hay un procedimiento guiado en curso, qué hacer aho
   return { title: `${G.proc.name} · paso ${G.i + 1} de ${G.proc.steps.length}`, html: `<b>${st.t}</b>: ${st.d}` };
 }
 function botAnswer(q) {
+  if (!BOT.kb.length) botBuild();
   const nq = botNorm(q);
   if (botToks(q).length <= 1 && /\b(que hago|ahora que|siguiente|proximo paso|que sigue)\b/.test(nq)) { const r = botNow(); if (r) return { ...r, more: [] }; }
   if (/\b(que (estoy viendo|es esto|veo)|esto que es)\b/.test(nq)) return { ...botWhat(), more: [] };

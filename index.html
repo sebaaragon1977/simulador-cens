@@ -30,6 +30,21 @@
   .lab.d{border-color:#ff6b6b;color:#ffd0d0}
   .lab:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:8px;background:rgba(255,255,255,.5)}
   #fxInfo{position:fixed;left:50%;top:44px;transform:translateX(-50%);padding:4px 12px;border-radius:14px;background:rgba(20,40,70,.88);border:1px solid #8cc8ff;color:#e6f3ff;font-size:12.5px;display:none;pointer-events:none;z-index:3;max-width:70vw;text-align:center}
+  #botBtn{position:fixed;right:12px;bottom:50px;z-index:50;padding:7px 12px;border-radius:16px;border:1px solid #2b5170;background:#0d1822;color:#9fd2ff;font-size:12.5px;cursor:pointer}
+  #botBox{position:fixed;right:12px;bottom:88px;z-index:60;width:min(380px,calc(100vw - 24px));height:min(520px,calc(100vh - 120px));display:none;flex-direction:column;background:rgba(9,14,19,.97);border:1px solid #2b5170;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:13px;color:#dfe8ee}
+  #botBox header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #1d3346;color:#9fd2ff;font-weight:600}
+  #botBox header button{background:none;border:0;color:#9fb3c2;font-size:16px;cursor:pointer}
+  #botLog{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .bm{max-width:92%;padding:7px 10px;border-radius:10px;line-height:1.38}
+  .bm.u{align-self:flex-end;background:#1b3a52;color:#e8f3fb}
+  .bm.b{align-self:flex-start;background:#121f2a;border:1px solid #1d3346}
+  .bm.b b.t{display:block;color:#9fd2ff;margin-bottom:3px}
+  .bchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .bchips button{padding:3px 9px;border-radius:12px;border:1px solid #2b5170;background:#0d1822;color:#9fd2ff;font-size:12px;cursor:pointer}
+  .bchips button.go{background:#13402f;border-color:#2f7a5c;color:#bff3dc}
+  #botForm{display:flex;gap:6px;padding:8px;border-top:1px solid #1d3346}
+  #botIn{flex:1;padding:7px 9px;border-radius:8px;border:1px solid #2b5170;background:#0b131a;color:#e8f3fb;font-size:13px}
+  #botForm button{padding:7px 11px;border-radius:8px;border:1px solid #2f7a5c;background:#13402f;color:#bff3dc;cursor:pointer}
   #bleedInfo{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:4px 12px;border-radius:14px;background:rgba(110,0,0,.85);border:1px solid #ff6b6b;color:#ffe0e0;font-size:12.5px;display:none;pointer-events:none;z-index:3}
   #gcard{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,52vw);background:rgba(10,20,16,.9);border:1px solid rgba(79,209,165,.55);border-radius:12px;padding:10px 14px;display:none;z-index:4}
   #gProc{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
@@ -112,6 +127,9 @@
 <div id="mask"></div>
 <div id="notchWrap"><div id="notch"></div></div>
 <div id="cross"></div>
+<button id="botBtn" title="Preguntale al asistente: anatomía, procedimientos, controles, VR">💬 Asistente</button>
+<div id="botBox"><header><span>💬 Asistente del simulador</span><button id="botX" title="Cerrar">✕</button></header><div id="botLog"></div>
+<form id="botForm" autocomplete="off"><input id="botIn" placeholder="Ej.: ¿qué es el agger nasi? · cómo hago un Draf IIa · controles VR"><button>Enviar</button></form></div>
 <div id="bleedInfo"></div><div id="fxInfo"></div>
 <div id="gcard"><div id="gProc"></div><div id="gStep"></div><div id="gText"></div><div class="gbar"><div id="gFill"></div></div>
   <div class="row"><button id="gView">Ir a la vista</button><button id="gSkip">Saltar paso</button><button id="gExit">Salir</button></div></div>
@@ -343,11 +361,20 @@ const mucoN = normalTex((g, s) => {
 // película de moco: ondulación fina que hace brillar la superficie en puntos (clearcoat)
 const filmN = normalTex((g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); blobs(g, s, 260, 12, 40, 0.1, 0.22); }, 0.9);
 // hueso: trabéculas y poros
-const boneNrm = normalTex((g, s) => {
+const boneNrm = normalTex((g, s) => {   // (se reemplaza por el de Meshy al cargar; ver más abajo)
   g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, s, s);
   blobs(g, s, 90, 25, 70, 0.06, 0.14);
   blobs(g, s, 500, 2, 5, 0.06, 0.16, 0.2);
 }, 1.2);
+// v29 · Texturas generadas con Meshy (macrofotografía de mucosa nasal y de hueso etmoidal), hechas tileables y llevadas a
+// "detalle" (color medio igual al procedural, para que el color de cada material no cambie) y a mapas de normales.
+// Reemplazan a las procedurales cuando terminan de cargar; si no cargan, quedan las de siempre.
+const boneTex = canvasTex((g, s) => { g.fillStyle = '#f6ecdc'; g.fillRect(0, 0, s, s); });
+{
+  const L = new THREE.TextureLoader(), swap = (dst, url) => L.load(url, t => { dst.dispose(); dst.image = t.image; dst.needsUpdate = true; }, undefined, () => {});   // dispose: la textura cambia de tamaño (512 → 1024)
+  swap(mucoTex, 'texturas/mucosa_color.jpg');   // el relieve de mucosa sigue siendo el procedural: el normal map de Meshy daba puntos negros
+  swap(boneTex, 'texturas/hueso_color.jpg'); swap(boneNrm, 'texturas/hueso_normal.jpg');
+}
 // tumor: superficie lobulada
 const lobN = normalTex((g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); blobs(g, s, 60, 40, 110, 0.25, 0.45, 0.8); blobs(g, s, 400, 8, 20, 0.1, 0.25); }, 2.4);
 
@@ -522,7 +549,7 @@ function applyTissues(M) {
   for (const [t, keys] of Object.entries(TISSUE_OF)) for (const k of keys) {
     const m = M[k]; if (!m || !m.isMeshPhysicalMaterial) continue;
     m.userData.tissue = t;
-    if (t === 'bone') { m.normalMap = boneNrm; m.normalScale.set(0.45, 0.45); m.roughness = Math.max(m.roughness, 0.55); m.clearcoat = 0.22; m.clearcoatRoughness = 0.25; m.sheen = 0; }
+    if (t === 'bone') { m.normalMap = boneNrm; if (m.map) m.map = boneTex; m.normalScale.set(0.45, 0.45); m.roughness = Math.max(m.roughness, 0.55); m.clearcoat = 0.22; m.clearcoatRoughness = 0.25; m.sheen = 0; }
     if (t === 'cart') { m.normalScale.set(0.2, 0.2); m.clearcoat = 0.55; m.sheen = 0.15; m.sheenColor.set('#ffffff'); }
     if (t === 'fat') { m.normalScale.set(0.35, 0.35); m.clearcoat = 0.7; m.clearcoatRoughness = 0.12; m.sheen = 0.2; m.sheenColor.set('#fff1b0'); }
     if (t === 'tumor') { m.normalMap = lobN; m.normalScale.set(0.75, 0.75); m.clearcoat = 1.0; m.clearcoatRoughness = 0.06; m.sheen = 0.6; m.sheenColor.set('#ff3f7a'); }
@@ -877,14 +904,22 @@ const AEA = [[18.8, 44.6, -31.5], [12, 44.85, -30], [5, 45.1, -28.5]];
 const PEA = [[18.8, 42.0, -56.5], [12, 42.2, -55.5], [6, 42.4, -54.5]];
 const SPA = [[17.6, 22, -61], [16, 20.5, -62], [14.5, 19, -63]];
 const OPTIC = HAB ? HA.OPTIC : [[18.3, 38.8, -67.5], [16.2, 39.3, -77], [12.5, 39.6, -87]];
+// v29: en el Genérico el globo va 18 mm más atrás (antes asomaba por delante del párpado de la cara del quirófano;
+// Z-Anatomy lo ubica todavía 11 mm más atrás). Los músculos y el óptico se estiran desde el anillo de Zinn hasta el globo nuevo.
+const GLOBE_DZ = HAB ? 0 : -18;
+const GLOBE_C = HAB ? HA.GLOBE_C : [33, 38.5, 4 + GLOBE_DZ], GLOBE_R = HAB ? HA.GLOBE_R : 12;
+function towardGlobe(path) {   // corre la inserción anterior con el globo; el extremo del ápex queda fijo
+  if (!GLOBE_DZ) return path;
+  const zs = path.map(q => q[2]), zA = Math.min(...zs), zE = Math.max(...zs);
+  return path.map(([x, y, z]) => [x, y, z + GLOBE_DZ * (z - zA) / (zE - zA || 1)]);
+}
 // Órbita: nervio óptico intraorbitario (del polo posterior del globo al conducto óptico) y músculos rectos desde el anillo de Zinn
-const OPTORB = HAB ? HA.OPTORB : [[31.4, 38.8, -9.5], [29.6, 39.2, -20], [27.4, 39.8, -32], [24.8, 40.4, -44], [22.6, 40.2, -54], [20.4, 39.3, -63.5], [18.3, 38.8, -67.5]];
-const MRECT = HAB ? HA.MRECT : [[22.4, 35.8, -64], [22.6, 35.6, -50], [23.3, 36.4, -36], [23.6, 37.6, -22], [23.4, 38.2, -10], [24.2, 38.4, -4]];
-const IRECT = HAB ? HA.IRECT : [[23, 36, -64], [25, 34.4, -54], [27, 30.4, -40], [28.6, 29.2, -24], [30, 30.4, -8]];
-const SRECT = HAB ? HA.SRECT : [[22.8, 42.2, -64], [25.5, 46.2, -48], [28.5, 48.2, -30], [30.5, 48.6, -14], [31.5, 48, -5]];
-const LRECT = HAB ? HA.LRECT : [[23.6, 38, -64], [29.5, 38, -45], [32.4, 38.2, -25], [33.2, 38.4, -10]];
-const SOBL = HAB ? HA.SOBL : [[21.4, 40.8, -64], [21.8, 44.4, -40], [22.4, 45.6, -20], [23.2, 45.8, -8]];
-const GLOBE_C = HAB ? HA.GLOBE_C : [33, 38.5, 4], GLOBE_R = HAB ? HA.GLOBE_R : 12;
+const OPTORB = HAB ? HA.OPTORB : towardGlobe([[31.4, 38.8, -9.5], [29.6, 39.2, -20], [27.4, 39.8, -32], [24.8, 40.4, -44], [22.6, 40.2, -54], [20.4, 39.3, -63.5], [18.3, 38.8, -67.5]]);
+const MRECT = HAB ? HA.MRECT : towardGlobe([[22.4, 35.8, -64], [22.6, 35.6, -50], [23.3, 36.4, -36], [23.6, 37.6, -22], [23.4, 38.2, -10], [24.2, 38.4, -4]]);
+const IRECT = HAB ? HA.IRECT : towardGlobe([[23, 36, -64], [25, 34.4, -54], [27, 30.4, -40], [28.6, 29.2, -24], [30, 30.4, -8]]);
+const SRECT = HAB ? HA.SRECT : towardGlobe([[22.8, 42.2, -64], [25.5, 46.2, -48], [28.5, 48.2, -30], [30.5, 48.6, -14], [31.5, 48, -5]]);
+const LRECT = HAB ? HA.LRECT : towardGlobe([[23.6, 38, -64], [29.5, 38, -45], [32.4, 38.2, -25], [33.2, 38.4, -10]]);
+const SOBL = HAB ? HA.SOBL : towardGlobe([[21.4, 40.8, -64], [21.8, 44.4, -40], [22.4, 45.6, -20], [23.2, 45.8, -8]]);
 const CAROTID = HAB ? HA.CAROTID : [[15, 6, -98], [13, 14, -93], [13, 24, -91.5], [14.5, 28.5, -89.4], [17.3, 30.5, -84], [18.0, 32, -77], [18.4, 34.5, -71], [17.6, 38.2, -71.5], [15, 42.5, -74]];
 // Seno cavernoso: pares craneales (pared lateral III, IV, V1, V2; VI libre junto a la carótida)
 const N3 = [[18.5, 39, -100], [20.8, 38.5, -88], [20.5, 38.8, -76.5]];
@@ -958,17 +993,17 @@ function buildAnatomy() {
   // Lámina papirácea + órbita
   add(quad([18.5, 25, -18], [18.5, 25, -66], [18.5, 47, -18], 0.15), M.lamina, 'lamina', { map: { t: 'lineX', x: 18.5, y: [25, 46], z: [-18, -66], c: '#e8c060' } });
   add(quad([20.2, 26.5, -15], [20.2, 26.5, -69], [20.2, 49, -15], 0.4), M.fatC, 'orbit');
-  const ORBX = HAB ? 54 : 36;
+  const ORBX = HAB ? 54 : 36, ORBZ = HAB ? -17 : -10;   // ORBZ: borde anterior de la grasa orbitaria (antes z = 2, asomaba por la cara)
   // Cavidad orbitaria (grasa profunda, no resecable) con músculos extraoculares, globo y nervio óptico
-  add(quad([ORBX, 26.6, 2], [ORBX, 26.6, -66], [ORBX, 51.5, 2], 0.3), M.fat, 'orbfat');
+  add(quad([ORBX, 26.6, ORBZ], [ORBX, 26.6, -66], [ORBX, 51.5, ORBZ], 0.3), M.fat, 'orbfat');
   add(quad([18.5, 26.6, -14], [ORBX, 26.6, -14], [18.5, 26.6, -54], 0.2), M.fat, 'orbfat');
-  add(quad([23.2, 26.6, 2], [ORBX, 26.6, 2], [23.2, 26.6, -14], 0.1), M.fat, 'orbfat');   // por delante, lateral a la fosa lagrimal
+  add(quad([23.2, 26.6, ORBZ], [ORBX, 26.6, ORBZ], [23.2, 26.6, -14], 0.1), M.fat, 'orbfat');   // por delante, lateral a la fosa lagrimal
   add(quad([18.5, 26.6, -54], [ORBX, 26.6, -54], [18.5, 32.3, -54], 0.1), M.fat, 'orbfat');
   add(quad([18.5, 32.3, -54], [ORBX, 32.3, -54], [18.5, 32.3, -66], 0.1), M.fat, 'orbfat');
   add(quad([18.5, 51.5, -26], [ORBX, 51.5, -26], [18.5, 51.5, -66], 0.2), M.fat, 'orbfat');
-  add(quad([18.5, 47.4, 2], [24, 47.4, 2], [18.5, 47.4, -26], 0.1), M.fat, 'orbfat');
-  add(quad([24, 51.5, 2], [ORBX, 51.5, 2], [24, 51.5, -26], 0.1), M.fat, 'orbfat');
-  add(quad([24, 47.4, -26], [24, 51.5, -26], [24, 47.4, 2], 0.1), M.fat, 'orbfat');
+  add(quad([18.5, 47.4, ORBZ], [24, 47.4, ORBZ], [18.5, 47.4, -26], 0.1), M.fat, 'orbfat');
+  add(quad([24, 51.5, ORBZ], [ORBX, 51.5, ORBZ], [24, 51.5, -26], 0.1), M.fat, 'orbfat');
+  add(quad([24, 47.4, -26], [24, 51.5, -26], [24, 47.4, ORBZ], 0.1), M.fat, 'orbfat');
   add(quad([18.5, 47.4, -26], [24, 47.4, -26], [18.5, 51.5, -26], 0.1), M.fat, 'orbfat');
   add(quad([18.5, 32.3, -66], [ORBX, 32.3, -66], [18.5, 51.5, -66], 0.1), M.fat, 'orbfat');
   add(ellipsoid(GLOBE_C, [GLOBE_R, GLOBE_R, GLOBE_R], 40), M.globe, 'globe');
@@ -1412,7 +1447,7 @@ const DANGERS = [
   { id: 'clivdura', test: (p, r) => p.x < 12 && p.y > 6 && p.y < 26.5 && p.z - r * 0.5 < -95.4, msg: 'Duramadre del clivus abierta: detrás la arteria basilar y el tronco; fístula de LCR.', bad: 2 },
   { id: 'basilar', test: (p, r) => distPoly(p, BASILAR) < 2.0 + r * 0.6, msg: '¡Lesión de la arteria basilar! Hemorragia catastrófica.', art: BASILAR, name: 'Arteria basilar', rate: 8, max: 30, bad: 3 },
   { id: 'jnableed', test: (p, r) => PH3 && !JNA.imaOK && p.x > 0 && JNA.inside(p, r), msg: 'Sangrado profuso del angiofibroma: controlá primero la maxilar interna (bipolar/clip) en la fosa pterigopalatina.', art: JNA_ART, name: 'Angiofibroma', rate: 4.2, max: 24 },
-  { id: 'ima', test: (p, r) => distPoly(p, IMA) < 1.1 + r * 0.6, msg: 'Lesión de la arteria maxilar interna: sangrado arterial profuso en la fosa pterigopalatina.', art: IMA, name: 'A. maxilar interna', rate: 3.8, max: 20 },
+  { id: 'ima', test: (p, r) => distPoly(p, IMA) < 1.1 + r * 0.6, msg: 'Lesión de la arteria maxilar interna: sangrado arterial profuso en la fosa pterigopalatina.', art: IMA, name: 'A. maxilar interna', rate: 3.8, max: 20, jet: 0.4, R: 1.1 },
   { id: 'dpa', test: (p, r) => distPoly(p, DPA) < 0.7 + r * 0.6, msg: 'Lesión de la arteria palatina descendente: sangrado.', art: DPA, name: 'A. palatina descendente', rate: 2.2, max: 14 },
   { id: 'ioa', test: (p, r) => distPoly(p, IOA) < 0.6 + r * 0.6, msg: 'Lesión de la arteria infraorbitaria: sangrado.', art: IOA, name: 'A. infraorbitaria', rate: 1.6, max: 12 },
   { id: 'psaa', test: (p, r) => distPoly(p, PSAA) < 0.6 + r * 0.6, msg: 'Lesión de la arteria alveolar posterosuperior: sangrado.', art: PSAA, name: 'A. alveolar posterosuperior', rate: 1.6, max: 12 },
@@ -1431,9 +1466,9 @@ const DANGERS = [
     msg: 'Lesión de la base de cráneo (fóvea etmoidal): fístula de LCR.', bad: 2 },
   { id: 'aea', test: (p, r) => distPoly(p, AEA) < 0.9 + r * 0.6, msg: 'Sección de la arteria etmoidal anterior: sangrado, riesgo de retracción intraorbitaria y hematoma.', art: AEA, name: 'A. etmoidal anterior', rate: 2.6, max: 16 },
   { id: 'pea', test: (p, r) => distPoly(p, PEA) < 0.75 + r * 0.6, msg: 'Lesión de la arteria etmoidal posterior: sangrado.', art: PEA, name: 'A. etmoidal posterior', rate: 2.0, max: 14 },
-  { id: 'spa', test: (p, r) => distPoly(p, SPA) < 0.8 + r * 0.6, msg: 'Lesión de la arteria esfenopalatina: sangrado arterial posterior.', art: SPA, name: 'A. esfenopalatina', rate: 3.0, max: 18 },
+  { id: 'spa', test: (p, r) => distPoly(p, SPA) < 0.8 + r * 0.6, msg: 'Lesión de la arteria esfenopalatina: sangrado arterial posterior.', art: SPA, name: 'A. esfenopalatina', rate: 3.0, max: 18, jet: 0.32, R: 0.8 },
   { id: 'optic', test: (p, r) => distPoly(p, OPTIC) < 2.2 + r * 0.35, msg: '¡Lesión del nervio óptico! Riesgo de amaurosis.', bad: 3 },
-  { id: 'carotid', test: (p, r) => distPoly(p, CAROTID) < 2.8 + r * 0.35, msg: '¡Lesión de la carótida interna! Hemorragia masiva: complicación catastrófica.', art: CAROTID, name: 'Carótida interna', rate: 9, max: 34, bad: 3 },
+  { id: 'carotid', test: (p, r) => distPoly(p, CAROTID) < 2.8 + r * 0.35, msg: '¡Lesión de la carótida interna! Hemorragia masiva: complicación catastrófica.', art: CAROTID, name: 'Carótida interna', rate: 9, max: 34, bad: 3, jet: 1, R: 2.8, hard: 4 },
   { id: 'nld', test: (p, r) => p.x > 15.5 && p.z > -21 - r * 0.5 && p.z < -11 && p.y > 0 && p.y < 17.5,
     msg: 'Lesión del conducto nasolagrimal: riesgo de epífora. No ampliar la antrostomía hacia anterior.' },
   { id: 'opticorb', test: (p, r) => distPoly(p, OPTORB) < 2.1 + r * 0.6, msg: '¡Lesión del nervio óptico intraorbitario! Riesgo de amaurosis.', bad: 3 },
@@ -1449,7 +1484,8 @@ function checkDanger(lp, r) {
   if (state.model === 'ct') { checkDangerCT(lp, r); return; }
   septoDanger(lp);
   const pm = V(Math.abs(lp.x), lp.y, WZi(lp.z)), sx = lp.x < 0 ? -1 : 1;
-  for (const d of DANGERS) if (!(PH3 && JNA.imaOK && (d.id === 'spa' || d.id === 'ima')) && d.test(pm, r)) { reportDanger(d); if (CSF_IDS.includes(d.id)) addCSF(lp, d.id); if (d.id === 'lamina') addHernia(lp); if (d.art) { const q = closestOnPoly(pm, d.art); q.x *= sx; q.z = WZ(q.z); addBleed(d.id + sx, d.name, q, d.rate, d.max); } if (d.ven) addBleed(d.id + sx, d.name, lp.clone(), d.rate, d.max); }
+  for (const d of DANGERS) if (!(PH3 && JNA.imaOK && (d.id === 'spa' || d.id === 'ima')) && d.test(pm, r)) { reportDanger(d); if (CSF_IDS.includes(d.id)) addCSF(lp, d.id); if (d.id === 'lamina') addHernia(lp); if (d.art) { const q = closestOnPoly(pm, d.art); q.x *= sx; q.z = WZ(q.z); let jet = null; if (d.jet) { const dir = lp.clone().sub(q); if (dir.lengthSq() > 1e-4) { dir.normalize(); if (d.id === 'carotid') dir.multiplyScalar(0.5).add(V(-sx * 0.55, 0.05, 0)).normalize(); }   // la carótida (pared lateral del esfenoides) chorrea cruzando la cavidad hacia medial
+      jet = { k: d.jet, dir: dir.lengthSq() > 1e-4 ? dir : null, o: lp.clone() }; } addBleed(d.id + sx, d.name, q, d.rate, d.max, jet, d.hard); } if (d.ven) addBleed(d.id + sx, d.name, lp.clone(), d.rate, d.max); }
 }
 function reportDanger(d) {
   const now = performance.now();
@@ -1815,6 +1851,226 @@ const towerG = new THREE.Group(); towerG.position.set(-1.25, 0, -1.25); towerG.r
     const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.056), new THREE.MeshBasicMaterial({ map: t, transparent: true })); lb.position.set(-0.12, y + 0.02, 0.172); towerG.add(lb);
   });
 }
+/* ---- v29 · Estación de navegación (VR): axial, coronal y sagital con la cruz en la punta del instrumento ----
+   Fantomas: TC sintética armada con las propias mallas de la maqueta (paredes = hueso, aire rellenado desde la fosa y
+   los senos, órbita con grasa, globo, músculos, vasos y nervios), vóxel de 1 mm. TC real / Fantoma 7: los cortes del volumen cargado.
+   Cuarto cuadrante: estructura de riesgo más cercana a la punta y su distancia, como en un navegador. */
+const NAV = { cv: document.createElement('canvas'), vol: null, last: 0, key: '', obj: null, screen: null, off: {} };
+NAV.cv.width = 1024; NAV.cv.height = 640;
+NAV.tex = new THREE.CanvasTexture(NAV.cv); NAV.tex.colorSpace = THREE.SRGBColorSpace; NAV.tex.anisotropy = 4;
+const navG = new THREE.Group(); navG.position.set(-0.3, 0, -1.75); navG.rotation.y = 0.18; vrRoom.add(navG);   // a la derecha de la torre, mirando al cirujano
+{
+  // carro y monitor provisorios (se reemplazan por el modelo de Meshy cuando carga)
+  const grey = new THREE.MeshStandardMaterial({ color: 0xd9dde1, roughness: 0.5, metalness: 0.1 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.45 });
+  const prov = new THREE.Group(); prov.name = 'navProvisorio'; navG.add(prov);
+  const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); prov.add(o); };
+  box(0.5, 0.9, 0.45, 0, 0.55, 0, grey); box(0.06, 0.5, 0.06, 0, 1.2, -0.05, grey); box(0.78, 0.5, 0.05, 0, 1.52, 0, dark);
+  box(0.62, 0.06, 0.06, 0, 2.05, -0.05, grey); box(0.04, 0.55, 0.04, 0, 1.78, -0.05, grey);
+  NAV.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.45), new THREE.MeshBasicMaterial({ map: NAV.tex, toneMapped: false }));
+  NAV.screen.position.set(0, 1.52, 0.028); navG.add(NAV.screen);
+  const lab = cvTex(512, 64, (g, w, h) => { g.fillStyle = '#0d1b22'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fe8ff'; g.font = 'bold 30px system-ui'; g.fillText('NAVEGACIÓN · TC', 18, 42); }, true);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.05), new THREE.MeshBasicMaterial({ map: lab, toneMapped: false })); lb.position.set(0, 1.83, 0.03); lb.name = 'navCartel'; navG.add(lb);
+  navG.traverse(o => o.layers.set(WORLD_LAYER));
+}
+const NAV_GLB = { url: 'modelos/estacion_navegacion.glb', loading: false };
+async function loadNavStation() {   // estación de navegación generada con Meshy a partir de 3 vistas (frente, lateral, atrás)
+  if (NAV.obj || NAV_GLB.loading) return; NAV_GLB.loading = true;
+  try {
+    const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+    const o = (await new GLTFLoader().loadAsync(NAV_GLB.url)).scene;
+    o.traverse(m => { m.layers.set(WORLD_LAYER); if (m.isMesh) { m.material.metalness = Math.min(m.material.metalness, 0.3); m.material.envMapIntensity = 0; } });
+    navG.add(o); NAV.obj = o; navG.getObjectByName('navProvisorio').visible = false; navG.getObjectByName('navCartel').visible = false;
+    if (NAV_SCREEN) { const s = NAV_SCREEN; NAV.screen.position.set(s.x, s.y, s.z); NAV.screen.scale.set(s.w / 0.72, s.h / 0.45, 1); NAV.screen.rotation.x = s.rx || 0; }
+  } catch (e) { console.warn('No se pudo cargar la estación de navegación:', e); }
+  NAV_GLB.loading = false;
+}
+const NAV_SCREEN = { x: 0.004, y: 1.39, z: 0.204, w: 0.645, h: 0.384 };   // pantalla del modelo de Meshy (medida en la vista frontal del .glb, en metros)
+
+// Clase de tejido de cada malla de la maqueta → TC sintética
+const NAV_CLS = { AIR: 9, OUT: 10 };
+function navClassOf(k) {
+  if (/^(orbfat|orbit|ppf|itf|ct_fat)$/.test(k) || /grasa/i.test(k)) return 3;                                         // grasa
+  if (/^globe$|Globo ocular|Córnea/.test(k)) return 4;                                                                // globo
+  if (/^(mrect|irect|srect|lrect|sobl|lpt|mpt)$/.test(k) || /^(Recto|Oblicuo|Elevador)/.test(k)) return 5;            // músculo
+  if (/^(carotid|aea|pea|spa|ima|dpa|psa|psaa|ioa|basilar|cs|csmed|ica_\w+)$/.test(k) || /^(Arteria|Carótida|Seno cav|Seno inter|Vena)/.test(k)) return 6;   // vasos
+  if (/^(optic|opticorb|n3|n4|n6|v1|v2|v3|vid|ppg)$/.test(k) || /(nervio|par \(|Quiasma|Cintilla|^V[12] )/i.test(k)) return 7;   // nervios
+  if (/^(pituitary|stalk|dura|selladura|clivdura)$/.test(k) || /(hipófisis|Giro recto)/i.test(k)) return 8;           // duramadre, hipófisis, cerebro
+  if (/^(septcart|nld|nlduct|sac|dcrmuc|polyp)$/.test(k)) return 2;                                                   // blandos (cartílago, vía lagrimal, pólipos)
+  return 1;                                                                                                           // pared ósea
+}
+const NAV_HU = [40, 1250, 70, -90, 15, 55, 60, 38, 35, -1000, -1000, 40];
+const NAV_CAPS = [];   // [x0, x1, y0, y1, z0, z1] tapas virtuales para el relleno de aire
+function buildNavVolume() {
+  const X0 = -52, Y0 = -26, Z0 = -128, NX = 104, NY = 124, NZ = 176, N = NX * NY * NZ;
+  const lab = new Uint8Array(N), sid = new Uint8Array(N), names = [''];
+  const idx = (x, y, z) => { const i = Math.floor(x - X0), j = Math.floor(y - Y0), k = Math.floor(z - Z0); return (i < 0 || j < 0 || k < 0 || i >= NX || j >= NY || k >= NZ) ? -1 : i + NX * (j + NY * k); };
+  const PRI = [0, 3, 2, 1, 4, 5, 6, 7, 2, 0, 0];   // prioridad al pintar paredes coincidentes
+  anatomy.updateMatrixWorld(true);
+  const inv = anatomy.matrixWorld.clone().invert(), M = new THREE.Matrix4(), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), p = V(0, 0, 0);
+  const splat = (mesh, Minv, cls, id) => {
+    const g = mesh.geometry, pos = g.attributes.position, ix = g.index; if (!pos) return;
+    M.multiplyMatrices(Minv, mesh.matrixWorld);
+    const nT = ix ? ix.count / 3 : pos.count / 3;
+    for (let t = 0; t < nT; t++) {
+      const i0 = ix ? ix.getX(3 * t) : 3 * t, i1 = ix ? ix.getX(3 * t + 1) : 3 * t + 1, i2 = ix ? ix.getX(3 * t + 2) : 3 * t + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(M); b.fromBufferAttribute(pos, i1).applyMatrix4(M); c.fromBufferAttribute(pos, i2).applyMatrix4(M);
+      const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.6));
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) {
+        p.set(0, 0, 0).addScaledVector(a, (n - u - v) / (n || 1)).addScaledVector(b, u / (n || 1)).addScaledVector(c, v / (n || 1));
+        const q = idx(p.x, p.y, p.z); if (q < 0) continue;
+        if (PRI[cls] >= PRI[lab[q]] || !lab[q]) { lab[q] = cls; if (id) sid[q] = id; }
+      }
+    }
+  };
+  anatomy.traverse(o => {
+    if (!o.isMesh || !o.visible || !o.userData || !o.userData.key) return;
+    const k = o.userData.key, cls = navClassOf(k);
+    let id = 0; if (cls >= 4 && cls <= 8 || DANGER_KEYS.has(k)) { id = names.indexOf(k); if (id < 0 && names.length < 255) { id = names.length; names.push(k); } if (id < 0) id = 0; }
+    splat(o, inv, cls, id);
+  });
+  const hasHead = !!HEAD.obj;
+  if (hasHead) { patientG.updateMatrixWorld(true); const pinv = patientG.matrixWorld.clone().invert(); HEAD.obj.traverse(o => { if (o.isMesh) splat(o, pinv, 8, 0); }); }
+  // tapas virtuales (no se dibujan): narina y coana, para que el aire de la fosa no se escape hacia afuera
+  const wallQ = (x0, x1, y0, y1, z0, z1) => { for (let z = z0; z <= z1; z += 0.5) for (let y = y0; y <= y1; y += 0.5) for (let x = x0; x <= x1; x += 0.5) { const q = idx(x, y, z); if (q >= 0 && !lab[q]) lab[q] = 11; } };
+  for (const w of NAV_CAPS) wallQ(...w);
+  // paredes engrosadas 1 vóxel (cierran rendijas entre mallas)
+  const thick = new Uint8Array(N);
+  for (let k = 1; k < NZ - 1; k++) for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) {
+    const q = i + NX * (j + NY * k); if (lab[q]) continue;
+    if (lab[q - 1] || lab[q + 1] || lab[q - NX] || lab[q + NX] || lab[q - NX * NY] || lab[q + NX * NY]) thick[q] = 1;
+  }
+  // relleno de aire desde la entrada de la óptica y el centro de cada seno
+  const qbuf = new Int32Array(N); let qh = 0, qt = 0;
+  const seed = (x, y, z, cls) => { const q = idx(x, y, z); if (q >= 0 && lab[q] === 0) { lab[q] = cls; qbuf[qt++] = q; } };
+  const flood = cls => {
+    while (qh < qt) {
+      const q = qbuf[qh++], i = q % NX, j = ((q / NX) | 0) % NY, k = (q / (NX * NY)) | 0;
+      const nb = [i > 0 ? q - 1 : -1, i < NX - 1 ? q + 1 : -1, j > 0 ? q - NX : -1, j < NY - 1 ? q + NX : -1, k > 0 ? q - NX * NY : -1, k < NZ - 1 ? q + NX * NY : -1];
+      for (const r of nb) if (r >= 0 && lab[r] === 0 && !(thick[r] && cls === NAV_CLS.AIR)) { lab[r] = cls; qbuf[qt++] = r; }
+    }
+  };
+  // semillas: entrada de la óptica en cada fosa y el centro de cada seno (caja de todas sus paredes, por lado)
+  const seeds = [];
+  for (const s of [-1, 1]) seeds.push([6 * s, 14, 2], [6 * s, 8, -20], [6 * s, 20, -40]);
+  const groups = {}, box = new THREE.Box3();
+  anatomy.traverse(o => {
+    const k = o.userData?.key; if (!o.isMesh || !/^(maxsin|frontsin|sphsin|antcell|postcell|agger|bulla)$/.test(k || '')) return;
+    box.setFromObject(o); const a1 = anatomy.worldToLocal(box.min.clone()), a2 = anatomy.worldToLocal(box.max.clone());
+    const side = (a1.x + a2.x) > 0 ? 1 : -1, g2 = groups[k + side] || (groups[k + side] = new THREE.Box3().makeEmpty());
+    g2.expandByPoint(a1); g2.expandByPoint(a2);
+  });
+  for (const k in groups) { const c = groups[k].getCenter(V(0, 0, 0)); seeds.push([c.x, c.y, c.z]); if (window.__navSeeds) window.__navSeeds.push([k, +c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1)]); }
+  if (window.__navNoFlood) return { lab, sid, names, X0, Y0, Z0, NX, NY, NZ, thick };
+  const LIMIT = 260000;   // un lado entero (fosa + senos) no llega a 260 cm³: si una semilla rellena más, se escapó y se deshace
+  let all = [];
+  for (const sp of seeds) {
+    const q = idx(...sp); if (q < 0 || lab[q] !== 0 || thick[q]) continue;
+    qh = qt = 0; lab[q] = NAV_CLS.AIR; qbuf[qt++] = q; flood(NAV_CLS.AIR);
+    if (qt > LIMIT) { for (let n = 0; n < qt; n++) lab[qbuf[n]] = 0; console.warn('TC sintética: una semilla se escapó', sp); continue; }
+    all.push(qbuf.slice(0, qt));
+  }
+  qt = 0; for (const a of all) { qbuf.set(a, qt); qt += a.length; }
+  for (let n = 0; n < qt; n++) {   // devuelve al aire la banda engrosada que lo toca
+    const q = qbuf[n]; for (const r of [q - 1, q + 1, q - NX, q + NX, q - NX * NY, q + NX * NY]) if (r >= 0 && r < N && thick[r] && !lab[r]) lab[r] = NAV_CLS.AIR;
+  }
+  for (let q = 0; q < N; q++) if (lab[q] === 11) lab[q] = 0;
+  const air = qt;
+  if (hasHead) { qh = qt = 0; for (const x of [X0 + 0.5, X0 + NX - 0.5]) for (const y of [Y0 + 0.5, Y0 + NY - 0.5]) seed(x, y, Z0 + NZ - 0.5, NAV_CLS.OUT); flood(NAV_CLS.OUT); }
+  return { lab, sid, names, X0, Y0, Z0, NX, NY, NZ, air, side: anatomy.scale.x < 0 ? -1 : 1 };
+}
+function navTip() {   // punta del instrumento activo (si no, la de la óptica) en coordenadas de la maqueta
+  const w = (state.tool !== 'none' && (tipHit || state.vr)) ? tipWorld : scope.pos;
+  return anatomy.worldToLocal(w.clone());
+}
+function navName(k) { return (INFO[k] ? INFO[k][0] : k).split(' (')[0].split(' —')[0]; }
+function drawNav(force) {
+  const g = NAV.cv.getContext('2d'), W = NAV.cv.width, H = NAV.cv.height, ct = state.model === 'ct' && CT.C;
+  const t = navTip(), key = [ct ? 'ct' : state.model, t.x.toFixed(1), t.y.toFixed(1), t.z.toFixed(1), state.tool].join(',');
+  if (key === NAV.key && !force) return; NAV.key = key;
+  g.fillStyle = '#05080b'; g.fillRect(0, 0, W, H);
+  let sample, dims, tipV, labels, fov;
+  if (ct) {   // TC real: coordenadas LPS del volumen
+    const [L, P, S] = [t.x, -t.z, t.y], O = CT.cO, cs = CT.cs, cd = CT.cd, C = CT.C, nx = cd[0], ny = cd[1];
+    const ci = THREE.MathUtils.clamp(Math.round((L - O.x) / cs[0]), 0, cd[0] - 1), cj = THREE.MathUtils.clamp(Math.round((P - O.y) / cs[1]), 0, cd[1] - 1), ck = THREE.MathUtils.clamp(Math.round((S - O.z) / cs[2]), 0, cd[2] - 1);
+    const hu = v => v;   // CT.C ya está en UH
+    dims = {
+      ax: { w: cd[0], h: cd[1], sx: cs[0], sy: cs[1], f: (x, y) => hu(C[x + y * nx + ck * nx * ny]), px: ci, py: cj, t: 'AXIAL', l: ['D', 'I'] },
+      co: { w: cd[0], h: cd[2], sx: cs[0], sy: cs[2], f: (x, y) => hu(C[x + cj * nx + (cd[2] - 1 - y) * nx * ny]), px: ci, py: cd[2] - 1 - ck, t: 'CORONAL', l: ['D', 'I'] },
+      sa: { w: cd[1], h: cd[2], sx: cs[1], sy: cs[2], f: (x, y) => hu(C[ci + x * nx + (cd[2] - 1 - y) * nx * ny]), px: cj, py: cd[2] - 1 - ck, t: 'SAGITAL', l: ['A', 'P'] }
+    };
+  } else {
+    if (!NAV.vol || NAV.vol.side !== (anatomy.scale.x < 0 ? -1 : 1) || NAV.vol.model !== state.model || NAV.vol.head !== !!HEAD.obj) {
+      NAV.vol = buildNavVolume(); NAV.vol.model = state.model; NAV.vol.head = !!HEAD.obj;
+    }
+    const v = NAV.vol, { lab, X0, Y0, Z0, NX, NY, NZ } = v, flip = v.side < 0;   // imagen radiológica: derecha del paciente a la izquierda
+    const I = Math.floor(t.x - X0), J = Math.floor(t.y - Y0), K = Math.floor(t.z - Z0), cl = (a, n) => THREE.MathUtils.clamp(a, 0, n - 1);
+    const ii = cl(I, NX), jj = cl(J, NY), kk = cl(K, NZ);
+    const L = (i, j, k) => NAV_HU[lab[i + NX * (j + NY * k)]];
+    const hx = i => flip ? NX - 1 - i : i;
+    dims = {
+      ax: { w: NX, h: NZ, sx: 1, sy: 1, f: (x, y) => L(hx(x), jj, NZ - 1 - y), px: hx(ii), py: NZ - 1 - kk, t: 'AXIAL', l: ['D', 'I'], cls: (x, y) => lab[hx(x) + NX * (jj + NY * (NZ - 1 - y))] },
+      co: { w: NX, h: NY, sx: 1, sy: 1, f: (x, y) => L(hx(x), NY - 1 - y, kk), px: hx(ii), py: NY - 1 - jj, t: 'CORONAL', l: ['D', 'I'], cls: (x, y) => lab[hx(x) + NX * ((NY - 1 - y) + NY * kk)] },
+      sa: { w: NZ, h: NY, sx: 1, sy: 1, f: (x, y) => L(ii, NY - 1 - y, NZ - 1 - x), px: NZ - 1 - kk, py: NY - 1 - jj, t: 'SAGITAL', l: ['A', 'P'], cls: (x, y) => lab[ii + NX * ((NY - 1 - y) + NY * (NZ - 1 - x))] }
+    };
+  }
+  const panels = { ax: [0, 0], co: [W / 2, 0], sa: [0, H / 2] }, PW = W / 2 - 6, PH = H / 2 - 6, wl = 400, ww = 2200, lo = wl - ww / 2;
+  for (const k in panels) {
+    const d = dims[k], [ox0, oy0] = panels[k];
+    if (!NAV.off[k] || NAV.off[k].width !== d.w || NAV.off[k].height !== d.h) { NAV.off[k] = document.createElement('canvas'); NAV.off[k].width = d.w; NAV.off[k].height = d.h; }
+    const oc = NAV.off[k].getContext('2d'), im = oc.createImageData(d.w, d.h), px = im.data;
+    for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+      const val = THREE.MathUtils.clamp((d.f(x, y) - lo) / ww * 255, 0, 255), o = (x + y * d.w) * 4;
+      let r = val, gg = val, bb = val;
+      if (d.cls) { const c = d.cls(x, y); if (c === 6) { r = 230; gg = 70; bb = 70; } else if (c === 7) { r = 240; gg = 215; bb = 90; } else if (c === 4) { r = 120; gg = 150; bb = 175; } }
+      px[o] = r; px[o + 1] = gg; px[o + 2] = bb; px[o + 3] = 255;
+    }
+    oc.putImageData(im, 0, 0);
+    const sc = Math.min(PW / (d.w * d.sx), PH / (d.h * d.sy)), dw = d.w * d.sx * sc, dh = d.h * d.sy * sc, ox = ox0 + 3 + (PW - dw) / 2, oy = oy0 + 3 + (PH - dh) / 2;
+    g.imageSmoothingEnabled = true; g.drawImage(NAV.off[k], ox, oy, dw, dh);
+    const cx = ox + (d.px + 0.5) * dw / d.w, cy = oy + (d.py + 0.5) * dh / d.h;
+    g.strokeStyle = 'rgba(80,255,140,.85)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, oy); g.lineTo(cx, cy - 9); g.moveTo(cx, cy + 9); g.lineTo(cx, oy + dh); g.moveTo(ox, cy); g.lineTo(cx - 9, cy); g.moveTo(cx + 9, cy); g.lineTo(ox + dw, cy); g.stroke();
+    g.strokeStyle = '#ffd166'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(120,200,255,.35)'; g.lineWidth = 1; g.strokeRect(ox0 + 2, oy0 + 2, PW + 2, PH + 2);
+    g.fillStyle = '#9fe8ff'; g.font = 'bold 20px system-ui'; g.fillText(d.t, ox0 + 12, oy0 + 26);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '17px system-ui'; g.fillText(d.l[0], ox0 + 10, oy0 + PH / 2 + 6); g.fillText(d.l[1], ox0 + PW - 12, oy0 + PH / 2 + 6);
+  }
+  // cuadrante de información: instrumento y estructura de riesgo más cercana
+  const x0 = W / 2 + 3, y0 = H / 2 + 3;
+  g.strokeStyle = 'rgba(120,200,255,.35)'; g.strokeRect(x0 - 1, y0 - 1, W / 2 - 4, H / 2 - 4);
+  g.fillStyle = '#9fe8ff'; g.font = 'bold 20px system-ui'; g.fillText('NAVEGACIÓN', x0 + 12, y0 + 26);
+  g.fillStyle = '#e8eef2'; g.font = '19px system-ui';
+  const toolN = { none: 'Óptica', pinza: 'Pinza cortante', drill: 'Fresa', bipolar: 'Bipolar', monopolar: 'Monopolar', aspirador: 'Aspirador', freer: 'Espátula de Freer', retro: 'Pinza retrógrada', ball: 'Palpador bolita', grasp: 'Pinza de agarre', suture: 'Porta-agujas', scalpel: 'Bisturí', shaver: 'Shaver' }[state.tool] || state.tool;
+  g.fillText('Puntero: ' + toolN, x0 + 12, y0 + 62);
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '16px system-ui';
+  g.fillText(ct ? `TC ${CT.src ? CT.src.label : 'del paciente'} · ventana ósea` : 'TC sintética del fantoma · 1 mm', x0 + 12, y0 + 90);
+  let best = null;
+  if (!ct && NAV.vol) {
+    const v = NAV.vol, R = 18, I = Math.floor(t.x - v.X0), J = Math.floor(t.y - v.Y0), K = Math.floor(t.z - v.Z0);
+    for (let dk = -R; dk <= R; dk++) for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+      const i = I + di, j = J + dj, k = K + dk; if (i < 0 || j < 0 || k < 0 || i >= v.NX || j >= v.NY || k >= v.NZ) continue;
+      const s = v.sid[i + v.NX * (j + v.NY * k)]; if (!s) continue;
+      const dd = di * di + dj * dj + dk * dk; if (!best || dd < best.d) best = { d: dd, k: v.names[s] };
+    }
+    if (best) { best.d = Math.sqrt(best.d); if (best.d > R) best = null; }
+  } else if (ct && CT.landmarks.length) {
+    for (const lm of CT.landmarks) { const q = lm.p || (lm.pts && lm.pts[0]); if (!q) continue; const dd = Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z); if (!best || dd < best.d) best = { d: dd, k: LM_TYPES[lm.type][0] }; }
+  }
+  if (best) {
+    const col = best.d < 2 ? '#ff5050' : best.d < 5 ? '#ffb347' : '#7dffa8';
+    g.fillStyle = col; g.font = 'bold 44px system-ui'; g.fillText(best.d.toFixed(1) + ' mm', x0 + 12, y0 + 160);
+    g.font = '20px system-ui'; g.fillText(ct ? best.k : navName(best.k), x0 + 12, y0 + 194);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '15px system-ui'; g.fillText('estructura de riesgo más cercana a la punta', x0 + 12, y0 + 220);
+  } else { g.fillStyle = '#7dffa8'; g.font = '20px system-ui'; g.fillText('Sin estructuras de riesgo a menos de 18 mm', x0 + 12, y0 + 160); }
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.font = '14px system-ui';
+  g.fillText(`Punta: ${t.x.toFixed(1)} · ${t.y.toFixed(1)} · ${t.z.toFixed(1)} mm`, x0 + 12, y0 + H / 2 - 22);
+  NAV.tex.needsUpdate = true;
+}
+function updateNav(now) {   // ~8 cuadros por segundo, sólo en VR o si se pide (pruebas)
+  if (!(state.vr || NAV.force)) return;
+  if (now - NAV.last < 120) return; NAV.last = now;
+  if (!NAV.obj) loadNavStation();
+  try { drawNav(); } catch (e) { console.warn('Navegación:', e); NAV.force = false; }
+}
 /* ---- Paciente esquemático (cabeza y cuello, misma escala que la maqueta); sigue a la maqueta ---- */
 const patientG = new THREE.Group(); scene.add(patientG); patientG.visible = false;
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8ae94, roughness: 0.75, transparent: true, opacity: 1 });
@@ -1854,6 +2110,31 @@ patientG.traverse(o => o.layers.set(WORLD_LAYER));
 const HEAD = { url: 'modelos/cabeza_paciente.glb', obj: null, mats: [], loading: false };
 const orLamp = new THREE.DirectionalLight(0xfff6ec, 1.6); orLamp.position.set(0.4, 3, 0.6); orLamp.target.position.set(0, 1, -0.5);
 orLamp.layers.set(WORLD_LAYER); orLamp.visible = false; scene.add(orLamp, orLamp.target);   // lámpara scialítica (sólo en el quirófano)
+// Tubo orotraqueal preformado (tipo RAE oral, "hacia el sur"): sale por la línea media del labio, apoya en el mentón
+// con tela adhesiva y baja hacia el tórax, lejos del campo quirúrgico. Trayecto tomado del perfil de la cara (mm de la maqueta).
+function buildETT() {
+  const g = new THREE.Group(); g.name = 'tuboOT';
+  const pvc = new THREE.MeshPhysicalMaterial({ color: 0xeef5f7, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.62 }); pvc.userData.baseOp = 0.62;
+  const blue = new THREE.MeshStandardMaterial({ color: 0x2e6fd8, roughness: 0.4, transparent: true });
+  const tapeM = new THREE.MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.85, transparent: true });
+  const conM = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.35, transparent: true });
+  const P = [[0, -22, 2], [0, -22, 16], [0, -23.5, 25], [0, -30, 29.5], [0, -42, 20.5], [0, -54, 21.5], [0, -66, 15.5], [0, -80, 3], [0, -104, -9], [0, -134, -21], [0, -158, -28]];
+  const crv = new THREE.CatmullRomCurve3(P.map(q => V(...q)), false, 'centripetal');
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 120, 5, 18), pvc));                                    // tubo de 7,5 (diámetro externo ~10 mm)
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(q => V(q[0] + 4.7, q[1], q[2])), false, 'centripetal'), 120, 0.7, 6), blue));   // línea radiopaca
+  const end = crv.getPoint(1), tan = crv.getTangent(1);
+  const con = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 16, 20), conM); con.position.copy(end).addScaledVector(tan, 6); con.quaternion.setFromUnitVectors(V(0, 1, 0), tan); g.add(con);   // conector de 15 mm
+  const elbow = new THREE.Mesh(new THREE.TorusGeometry(10, 7, 12, 20, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f8fe0, roughness: 0.3, transparent: true }));
+  elbow.position.copy(end).addScaledVector(tan, 20); g.add(elbow);   // codo del circuito
+  for (const [y, z, w, rx] of [[-49, 22.5, 70, -0.08], [-37, 22.5, 54, 0.35]]) {   // tela adhesiva sobre el mentón y el labio inferior
+    const t = new THREE.Mesh(new THREE.BoxGeometry(w, 13, 1.1), tapeM); t.position.set(0, y, z); t.rotation.x = rx; g.add(t);
+  }
+  const pilot = new THREE.CatmullRomCurve3([V(3, -29, 31), V(16, -40, 26), V(26, -60, 14), V(30, -86, 0)]);   // línea y balón piloto
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(pilot, 40, 0.9, 6), pvc));
+  const bal = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), blue); bal.scale.set(4, 6, 3); bal.position.set(30.5, -92, -1); g.add(bal);
+  g.traverse(m => { m.layers.set(WORLD_LAYER); if (m.isMesh) HEAD.mats.push(m.material); });
+  return g;
+}
 async function loadHead() {
   if (HEAD.obj || HEAD.loading) return; HEAD.loading = true;
   try {
@@ -1864,6 +2145,7 @@ async function loadHead() {
       m.layers.set(WORLD_LAYER);
       if (m.isMesh) { const mt = m.material; mt.transparent = true; mt.opacity = 1; mt.metalness = 0; mt.envMapIntensity = 0; HEAD.mats.push(mt); }
     });
+    o.add(buildETT());
     patientG.add(o); HEAD.obj = o; headSchem.visible = false;
     // la cabeza real es más larga que la esquemática (occipucio con gorro en z −214): bajar cabezal y camilla
     patientG.getObjectByName('cabezal').position.z = -225;
@@ -1878,7 +2160,7 @@ function updatePatient() {
   patientG.position.copy(anatomy.position); patientG.quaternion.copy(anatomy.quaternion);
   patientG.scale.set(Math.abs(anatomy.scale.x), anatomy.scale.y, anatomy.scale.z);
   const op = state.maqueta ? 0.22 : 1;   // con la maqueta visible, la cabeza se vuelve translúcida para ver la fosa por dentro
-  for (const m of [skinMat, drapeMat, ...HEAD.mats]) { m.opacity = op; m.depthWrite = op === 1; }
+  for (const m of [skinMat, drapeMat, ...HEAD.mats]) { const b = m.userData.baseOp || 1; m.opacity = op * b; m.depthWrite = op === 1 && b === 1; }
   if (!HEAD.obj) loadHead();
 }
 /* ---- Ajustes VR: suavizado, fosas ---- */
@@ -2953,7 +3235,7 @@ function checkDangerCT(lp, r) {
   if (fat > 3) reportDanger({ id: 'ctorbit', msg: 'Contacto con grasa orbitaria: atravesaste la lámina papirácea / periórbita. Riesgo de hematoma orbitario y lesión del recto medial.' });
   for (const lm of CT.landmarks) {
     const T = LM_TYPES[lm.type]; if (!T[1]) continue;
-    if (lmDist(lm, lp) < T[1] + r * 0.6) { reportDanger({ id: 'lm' + lm.id, msg: T[3] }); if (T[4] > 0) addBleed('lm' + lm.id, T[0], lm.p, 1.5 + T[4] * 2.5, T[4] >= 1 ? 34 : 16); }
+    if (lmDist(lm, lp) < T[1] + r * 0.6) { reportDanger({ id: 'lm' + lm.id, msg: T[3] }); if (T[4] > 0) addBleed('lm' + lm.id, T[0], lm.p, 1.5 + T[4] * 2.5, T[4] >= 1 ? 34 : 16, T[4] >= 1 ? { k: 1, dir: null, o: lm.p.clone() } : null, T[4] >= 1 ? 4 : 0); }
   }
 }
 function ctFatDist(lp) {
@@ -3469,10 +3751,10 @@ function closestOnPoly(p, pts) {
   }
   return best;
 }
-function addBleed(id, name, p, rate, max) {
+function addBleed(id, name, p, rate, max, jet, hard) {   // jet: {k fuerza, dir, o origen} = chorro arterial pulsátil; hard: segundos de bipolar para cerrarlo
   if (bleeds.find(b => b.id === id && b.active)) return;
   if (bleeds.length >= FX_MAXB) bleeds.shift();
-  bleeds.push({ id, name, p: p.clone(), r: 1.5, rate, max, active: true, coag: 0 });
+  bleeds.push({ id, name, p: p.clone(), r: 1.5, rate, max, active: true, coag: 0, jet: jet ? { k: jet.k, dir: jet.dir ? jet.dir.clone() : null, o: (jet.o || p).clone() } : null, hard: hard || 0 });
 }
 function addBurn(p, r) {
   fxU.uBurn.value[burnIdx].set(p.x, p.y, p.z, r);
@@ -3481,7 +3763,7 @@ function addBurn(p, r) {
 function resetFx() {
   bleeds.length = 0; burnN = 0; burnIdx = 0; fxU.uBurnN.value = 0; fxU.uBloodN.value = 0; state.bleed = 0;
   resetCSFHernia();
-  drops.forEach(d => d.life = 0); smokes.forEach(d => d.life = 0);
+  drops.forEach(d => d.life = 0); smokes.forEach(d => d.life = 0); jets.forEach(d => d.life = 0); splats.forEach(q => { q.a = 0; q.m.visible = false; });
   turbDisp.mt = 0; turbDisp.it = 0; turbDisp.unc = 0; applyTurb('mt'); applyTurb('it'); applyTurb('unc');
   incisions.length = 0; lastInc = null; flapGrab = null; flaps.forEach(f => { anatomy.remove(f.mesh); if (f.thick) anatomy.remove(f.thick.mesh); const k = meshes.indexOf(f.mesh); if (k >= 0) meshes.splice(k, 1); }); flaps.length = 0; perforation = null;
   state.stitches = 0; state.edgeStitches = 0; try { clearStitches(); } catch (e) { }
@@ -3504,13 +3786,122 @@ function spawnDrop(b, camL) {
   d.v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(9).addScaledVector(toCam, 4 + Math.random() * 6);
   d.life = 0.7 + Math.random() * 0.5;
 }
+// chorro arterial: sangre roja brillante a presión, pulsátil, que no se corta en diástole y salpica la lente
+const NJET = 1200;
+const jetMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshPhysicalMaterial({ color: 0x8e0510, emissive: 0x1c0003, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.05 }), NJET);
+jetMesh.frustumCulled = false; jetMesh.count = 0; fxGroup.add(jetMesh);
+const jets = Array.from({ length: NJET }, () => ({ p: V(0, 0, 0), v: V(0, 0, 0), life: 0, r: 0.3 }));
+let jetI = 0;
+const _q4 = new THREE.Quaternion(), _yUp = V(0, 1, 0), _vd = V(0, 0, 0), _sc = V(1, 1, 1), _rj = V(0, 0, 0);
+function rnd3(k) { return _rj.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k); }
+function pulseWave(t) {   // presión arterial (0..1): subida sistólica rápida, muesca dícrota y caída diastólica, a 72 lpm
+  const f = (t * 1.2) % 1;
+  const sys = f < 0.3 ? Math.sin(Math.PI * f / 0.3) : 0;
+  const dic = f > 0.33 && f < 0.5 ? 0.22 * Math.sin(Math.PI * (f - 0.33) / 0.17) : 0;
+  return Math.min(1, sys + dic);
+}
+function spawnJet(J, flow, t, atTip) {   // gotas: la mayoría se desprenden de la punta del chorro (donde se rompe), algunas a lo largo
+  const d = jets[jetI = (jetI + 1) % NJET];
+  if (atTip && J.tip) {
+    d.p.copy(J.tip).add(rnd3(0.5 * J.k));
+    _vd.copy(J.tv).normalize().add(rnd3(0.35)).normalize();
+    d.v.copy(_vd).multiplyScalar(J.tv.length() * (0.75 + Math.random() * 0.4));
+  } else {
+    const u = Math.random(); d.p.copy(J.pts ? J.pts[Math.floor(u * JSEG)] : J.o).add(rnd3(0.4 * J.k));
+    _vd.copy(J.dir).add(rnd3(0.5)).normalize();
+    d.v.copy(_vd).multiplyScalar(J.k * (30 + 70 * flow) * (0.6 + Math.random() * 0.5));
+  }
+  d.r = (0.07 + 0.19 * J.k) * (0.6 + Math.random() * 0.8);
+  d.life = 0.25 + Math.random() * 0.35;
+}
+// núcleo continuo del chorro: un tubo que se estira y engrosa en cada sístole, ondula (inestabilidad del chorro) y se rompe en gotas en la punta
+const JSEG = 30, JRAD = 8;
+const jetCoreMat = new THREE.MeshPhysicalMaterial({ color: 0x9c0815, emissive: 0x240004, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
+const jetCores = [];
+function jetCore(i) {
+  if (jetCores[i]) return jetCores[i];
+  const g = new THREE.BufferGeometry(), nV = (JSEG + 1) * (JRAD + 1), idx = [];
+  for (let a = 0; a < JSEG; a++) for (let b = 0; b < JRAD; b++) { const v = a * (JRAD + 1) + b, w = v + JRAD + 1; idx.push(v, v + 1, w, w, v + 1, w + 1); }
+  g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nV * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nV * 3), 3));
+  const m = new THREE.Mesh(g, jetCoreMat); m.frustumCulled = false; m.visible = false; fxGroup.add(m);
+  return jetCores[i] = m;
+}
+const _jT = V(0, 0, 0), _jN = V(0, 0, 0), _jB = V(0, 0, 0), _jR = V(0, 0, 0);
+function updateJetCore(m, J, flow, gJ, camL, t) {
+  const v0 = J.k * (38 + 100 * flow), dCam = camL.distanceTo(J.o);
+  const L = Math.max(1.5, Math.min(J.k * (12 + 30 * flow), dCam - 4));   // largo del tramo coherente antes de romperse
+  const T = L / v0;
+  if (!J.pts) J.pts = Array.from({ length: JSEG + 1 }, () => V(0, 0, 0));
+  for (let i = 0; i <= JSEG; i++) {
+    const u = i / JSEG, tau = u * T;
+    J.pts[i].copy(J.o).addScaledVector(J.dir, v0 * tau).addScaledVector(gJ, 0.5 * tau * tau);
+  }
+  const pos = m.geometry.attributes.position.array, nor = m.geometry.attributes.normal.array;
+  const r0 = J.k * (0.34 + 0.44 * flow);   // carótida: ~1,5 mm de diámetro en sístole
+  for (let i = 0; i <= JSEG; i++) {
+    const u = i / JSEG, P = J.pts[i];
+    _jT.copy(J.pts[Math.min(JSEG, i + 1)]).sub(J.pts[Math.max(0, i - 1)]).normalize();
+    _jR.set(0, 1, 0); if (Math.abs(_jT.y) > 0.9) _jR.set(1, 0, 0);
+    _jN.crossVectors(_jT, _jR).normalize(); _jB.crossVectors(_jT, _jN);
+    const wob = 0.18 * J.k * u * Math.sin(t * 23 + u * 9), taper = u > 0.85 ? (1 - u) / 0.15 : 1;
+    const r = r0 * (0.85 - 0.35 * u) * (1 + 0.28 * u * Math.sin(u * 22 - t * 46)) * Math.max(0.15, taper);   // varicosidades que viajan con el flujo
+    for (let j = 0; j <= JRAD; j++) {
+      const a = j / JRAD * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = (i * (JRAD + 1) + j) * 3;
+      const nx = _jN.x * ca + _jB.x * sa, ny = _jN.y * ca + _jB.y * sa, nz = _jN.z * ca + _jB.z * sa;
+      pos[k] = P.x + nx * r + _jN.x * wob; pos[k + 1] = P.y + ny * r + _jN.y * wob; pos[k + 2] = P.z + nz * r + _jN.z * wob;
+      nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
+    }
+  }
+  m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true;
+  J.tip = (J.tip || V(0, 0, 0)).copy(J.pts[JSEG]);
+  J.tv = (J.tv || V(0, 0, 0)).copy(J.dir).multiplyScalar(v0).addScaledVector(gJ, T);
+  m.visible = true;
+}
+// salpicaduras de sangre sobre la lente del endoscopio (capa propia: sólo las ve la cámara endoscópica)
+const LENS_LAYER = 6; endoCam.layers.enable(LENS_LAYER);
+const lensG = new THREE.Group(); endoCam.add(lensG);
+const splatTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 10; i++) {
+    const x = 64 + (Math.random() - 0.5) * 52, y = 64 + (Math.random() - 0.5) * 52, r = 14 + Math.random() * 28, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.55, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+})();
+const splats = Array.from({ length: 14 }, () => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: splatTex, color: 0x6a0007, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  m.renderOrder = 999; m.layers.set(LENS_LAYER); m.visible = false; m.frustumCulled = false; lensG.add(m); return { m, a: 0 };
+});
+let lensT = 0, lensI = 0;
+function lensHit() {
+  const now = performance.now();
+  if (now - lensT < 80) { const q = splats[lensI]; q.a = Math.min(0.93, q.a + 0.035); q.m.scale.x *= 1.006; q.m.scale.y *= 1.006; return; }
+  lensT = now; const q = splats[lensI = (lensI + 1) % splats.length];
+  const ang = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.4, k = 0.15 + Math.random() * 0.3;
+  q.m.position.set(Math.cos(ang) * rr * 1.25, Math.sin(ang) * rr, -0.62); q.m.scale.set(k, k * (0.75 + Math.random() * 0.5), 1); q.m.rotation.z = Math.random() * 6.283;
+  q.a = 0.55 + Math.random() * 0.3; q.m.visible = true;
+}
+function updateLens(dt) {
+  lensG.scale.setScalar(state.S);
+  let sum = 0;
+  for (const q of splats) {
+    if (q.a <= 0) continue;
+    q.a -= dt * (keys.Space ? 0.9 : 0.045); q.m.position.y -= dt * 0.01;   // escurre despacio; Espacio (lavado) limpia la lente
+    if (q.a <= 0) { q.a = 0; q.m.visible = false; }
+    q.m.material.opacity = q.a; sum += q.a;
+  }
+  return sum;
+}
 function spawnSmoke(p) {
   for (let k = 0; k < 2; k++) { const s2 = smokes[smokeI = (smokeI + 1) % NSMOKE]; s2.p.copy(p).add(V(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5)); s2.life = 1.2; }
 }
 function updateBleeds(dt) {
   const camL = anatomy.worldToLocal(endoCam.position.clone());
   const beat = Math.pow(Math.max(0, Math.sin(performance.now() / 1000 * Math.PI * 2 * 1.2)), 6);
-  let ov = 0, activeNames = [];
+  const tNow = performance.now() / 1000, pw = pulseWave(tNow);
+  let ov = 0, activeNames = [], carJet = false, nCore = 0;
+  const gJ = gravityLocal().multiplyScalar(170);
   for (let i = bleeds.length - 1; i >= 0; i--) {
     const b = bleeds[i];
     if (b.active) b.r = Math.min(b.max, b.r + b.rate * dt * (0.5 + 1.2 * beat));
@@ -3521,6 +3912,19 @@ function updateBleeds(dt) {
     const dc = camL.distanceTo(b.p);
     ov += THREE.MathUtils.clamp((b.r + 6 - dc) / (b.r + 6), 0, 1) * (b.r / b.max) * (b.active ? 1 : 0.5);
     if (b.active) { ov += 0.15 * b.r / b.max; activeNames.push(b.name); if (Math.random() < (0.4 + beat * 3) * dt * 20) spawnDrop(b, camL); }
+    if (b.active && b.jet) {
+      const J = b.jet;
+      if (!J.dir) J.dir = camL.clone().sub(J.o).normalize().add(rnd3(0.6)).normalize();
+      else if (!J.aim) J.dir.multiplyScalar(0.82).addScaledVector(camL.clone().sub(J.o).normalize(), 0.18).normalize();   // sale hacia la luz, algo hacia la óptica
+      J.aim = true;
+      const flow = 0.3 + 0.7 * pw;   // arterial: no se corta en diástole, sube de golpe en cada sístole
+      updateJetCore(jetCore(nCore++), J, flow, gJ, camL, tNow);
+      const n = Math.min(50, Math.floor(J.k * (160 + 620 * flow) * Math.min(dt, 0.05) + Math.random()));
+      for (let k = 0; k < n; k++) spawnJet(J, flow, tNow, Math.random() < 0.75);
+      let dMin = 1e9; for (let i = 0; i <= JSEG; i += 3) dMin = Math.min(dMin, J.pts[i].distanceTo(camL));
+      if (dMin < 5 && Math.random() < flow * dt * 25) lensHit();   // el chorro pasa por la óptica: la salpica
+      if (J.k >= 1) carJet = true;
+    }
   }
   bleeds.forEach((b, i) => fxU.uBlood.value[i].set(b.p.x, b.p.y, b.p.z, b.r));
   fxU.uBloodN.value = bleeds.length;
@@ -3534,6 +3938,20 @@ function updateBleeds(dt) {
     _m4.makeScale(1, 1, 1).setPosition(d.p); dropMesh.setMatrixAt(n++, _m4);
   }
   dropMesh.count = n; dropMesh.instanceMatrix.needsUpdate = true;
+  for (let i = nCore; i < jetCores.length; i++) jetCores[i].visible = false;
+  n = 0;
+  for (const d of jets) {
+    if (d.life <= 0) continue;
+    d.life -= dt; d.v.addScaledVector(gJ, dt); d.p.addScaledVector(d.v, dt);
+    if (d.p.distanceTo(camL) < 3.5) { d.life = 0; lensHit(); continue; }
+    if (suctionOn && d.p.distanceTo(suctionTipL) < 3.5) { d.life = 0; continue; }   // el aspirador puesto sobre el chorro se lo "come"
+    const sp = d.v.length() || 1;
+    _q4.setFromUnitVectors(_yUp, _vd.copy(d.v).divideScalar(sp)); _sc.set(d.r, d.r * (1 + sp * 0.022), d.r);
+    _m4.compose(d.p, _q4, _sc); jetMesh.setMatrixAt(n++, _m4);
+  }
+  jetMesh.count = n; jetMesh.instanceMatrix.needsUpdate = true;
+  const lens = updateLens(dt);
+  state.bleed = Math.min(0.95, state.bleed + Math.min(0.3, lens * 0.05) * Math.min(1, dt * 3));
   n = 0;
   for (const s2 of smokes) {
     if (s2.life <= 0) continue;
@@ -3542,9 +3960,10 @@ function updateBleeds(dt) {
   }
   smokeMesh.count = n; smokeMesh.instanceMatrix.needsUpdate = true;
   const bi = $('#bleedInfo');
-  if (activeNames.length) { bi.style.display = 'block'; bi.textContent = '🩸 Sangrado activo: ' + [...new Set(activeNames)].join(', ') + ' — coagulá con bipolar y aspirá'; }
+  if (carJet) { bi.style.display = 'block'; bi.textContent = '🩸 Chorro carotídeo: aspirador sobre el chorro (ideal dos), compresión / parche de músculo y angiografía urgente · en el simulador: bipolar sostenido 4 s · Espacio limpia la lente'; }
+  else if (activeNames.length) { bi.style.display = 'block'; bi.textContent = '🩸 Sangrado activo: ' + [...new Set(activeNames)].join(', ') + ' — coagulá con bipolar y aspirá'; }
   else bi.style.display = 'none';
-  if (activeNames.length && state.vr && beat > 0.9) haptic(0.15, 20);
+  if (activeNames.length && state.vr && beat > 0.9) haptic(carJet ? 0.6 : 0.15, carJet ? 45 : 20);
   updateCSF(dt, camL, beat); updateHernias(dt); updateFxInfo(dt); itApply(); septoUpdate(dt); updateSound(dt);
 }
 
@@ -3916,9 +4335,13 @@ function updateToolAction(dt) {
     const isMono = state.tool === 'monopolar', now = performance.now();
     if (now - lastFx > 110) { lastFx = now; addBurn(lp, isMono ? 1.9 : 1.0); spawnSmoke(lp); thermalDanger(lp, isMono); haptic(0.12, 15); }
     herniaCoag(lp, dt, isMono); itShrink(lp, dt);
-    for (const b of bleeds) if (b.active && lp.distanceTo(b.p) < (isMono ? 4.5 : 3.6)) {
+    for (const b of bleeds) if (b.active && (lp.distanceTo(b.p) < (isMono ? 4.5 : 3.6) || (b.jet && lp.distanceTo(b.jet.o) < 3.6))) {
+      if (b.hard && isMono) continue;   // el monopolar no cierra una carótida (y la daña más)
       b.coag += dt;
-      if (b.coag > (isMono ? 0.35 : 0.7)) { b.active = false; toast('✔ Hemostasia: ' + b.name + ' coagulada. Aspirá la sangre que quedó.', 4000); haptic(0.4, 80); }
+      if (b.coag > (b.hard || (isMono ? 0.35 : 0.7))) {
+        b.active = false; haptic(0.4, 80);
+        toast(b.hard ? '✔ ' + b.name + ': desgarro cerrado en el simulador. En la realidad: parche de músculo machacado y compresión, dos aspiradores, y angiografía / tratamiento endovascular urgente.' : '✔ Hemostasia: ' + b.name + ' coagulada. Aspirá la sangre que quedó.', b.hard ? 7000 : 4000);
+      }
     }
   }
 }
@@ -5387,6 +5810,7 @@ renderer.setAnimationLoop(() => {
   updateEffects(dt);
   updateMarker(dt);
   updateGuided(dt);
+  updateNav(now);
   if (cutDirty) { cutTex.needsUpdate = true; cutDirty = false; }
   $('#notchWrap').style.transform = `rotate(${-state.roll / D2R + (state.side < 0 ? 0 : 0)}deg)`;
   frameN++;
@@ -5415,7 +5839,111 @@ setStereo(STEREO.on);
 $('#chkBoth').checked = VRSET.both; $('#chkBoth').onchange = e => setBoth(e.target.checked);
 $('#vrSmooth').value = VRSET.smooth; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%';
 $('#vrSmooth').oninput = e => { VRSET.smooth = +e.target.value; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%'; saveVRSet(); };
-window.__sim = { instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
+
+/* ============================== ASISTENTE (chat de dudas e instrucciones) ==============================
+   Responde sin conexión a una IA: busca en el propio contenido del simulador (estructuras, procedimientos guiados,
+   recorrido, controles) y en preguntas frecuentes. Ofrece botones para ir al lugar o empezar el procedimiento. */
+const BOT = { kb: [], open: false };
+const botNorm = t => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/<[^>]+>/g, ' ').replace(/[^a-z0-9 ]/g, ' ');
+const BOT_STOP = new Set('de la el los las un una unos unas y o a en con por para que como donde cual cuales es son se del al lo le mi me te hay quiero hacer hago puedo tengo esta este esto estos sobre ver veo mas muy sin su sus entre hasta desde cuando porque si no ya tambien pero eso esa ese algo explicame decime dime contame sabes saber hace tiene the'.split(' '));
+const BOT_SYN = { cornete: 'turbinate', concha: 'cornete', unciforme: 'uncinada', uncinada: 'unciforme', etmoidal: 'etmoides', carotida: 'carotideo', sangra: 'sangrado', sangre: 'sangrado', hemorragia: 'sangrado', fistula: 'lcr', liquido: 'lcr', quest: 'vr', oculus: 'vr', meta: 'vr', anteojos: 'vr', gafas: 'vr', virtual: 'vr', teclas: 'controles', teclado: 'controles', mouse: 'controles', raton: 'controles', mover: 'controles', manejar: 'controles', tomografia: 'tc', tac: 'tc', dicom: 'tc', navegador: 'navegacion', stealth: 'navegacion', '2a': 'iia', '2b': 'iib', '3': 'iii', rompi: 'lesion', rompio: 'lesion', rotura: 'lesion', roto: 'lesion', rota: 'lesion', lesione: 'lesion', lastime: 'lesion', corte: 'lesion', abri: 'lesion' };
+function botToks(t) {
+  const out = [];
+  for (let w of botNorm(t).split(/\s+/)) {
+    if (!w || BOT_STOP.has(w) || (w.length < 3 && !/^\d+$/.test(w) && !BOT_SYN[w])) continue;
+    if (w.length > 5 && w.endsWith('es')) w = w.slice(0, -2); else if (w.length > 4 && w.endsWith('s')) w = w.slice(0, -1);
+    out.push(w); if (BOT_SYN[w]) out.push(BOT_SYN[w]);
+  }
+  return out;
+}
+function botAdd(title, html, kw, acts, kind) {
+  const e = { title, html, acts: acts || [], kind: kind || 'faq', T: new Set(botToks(title)), K: new Set(botToks(kw || '')), X: new Set(botToks(html)) };
+  BOT.kb.push(e); return e;
+}
+function botTokMatch(q, set) { if (set.has(q)) return 1; if (q.length >= 5) for (const k of set) if (k.length >= 5 && (k.startsWith(q.slice(0, 5)) || q.startsWith(k.slice(0, 5)))) return 0.7; return 0; }
+function botBuild() {
+  BOT.kb.length = 0;
+  for (const k in INFO) { const [n, d] = INFO[k]; if (!n || !d || n.length > 70) continue; botAdd(n, d, k + ' ' + n, [], 'anat'); }
+  for (const id in PROCS) {
+    const P = PROCS[id];
+    const st = P.steps.map((x, i) => `${i + 1}. <b>${x.t}</b>: ${x.d}`).join('<br>');
+    botAdd(P.name, 'Procedimiento guiado paso a paso (el simulador te marca cada objetivo):<br>' + st, 'procedimiento como hago cirugia tecnica pasos ' + P.name + ' ' + id, [{ l: '▶ Empezar ' + P.name, go: 1, fn: () => { startProc(id); botClose(); } }], 'proc');
+  }
+  TOUR.forEach((t, i) => botAdd(t.name.replace(/^\d+ · /, ''), t.text + '<br><span class="mut">(Paso ' + (i + 1) + ' del recorrido anatómico)</span>', 'donde esta ver mostrar recorrido ' + t.name, [{ l: '👁 Llevame ahí', go: 1, fn: () => { goTo(t); botClose(); } }], 'tour'));
+  document.querySelectorAll('.help').forEach(h => h.innerHTML.split(/<br\s*\/?>/i).forEach(line => {
+    const m = line.match(/<b>([^<]+)<\/b>/); if (!m) return;
+    botAdd('Controles · ' + m[1], line, 'controles teclas mouse como manejar mover usar ' + m[1], [], 'ctl');
+  }));
+  const F = (t, h, kw, acts) => botAdd(t, h, kw, acts, 'faq');
+  F('Entrar en VR (Meta Quest 2)', 'Abrí esta misma página en el navegador del Quest (Meta Quest Browser) y tocá <b>Entrar en VR</b>. <b>Control izquierdo = endoscopio</b> (moverlo orienta la óptica; stick ↑↓ avanza/retrocede; stick ←→ rota la óptica angulada). <b>Control derecho = instrumento</b> (pinza cortante, drill, bipolar…; el gatillo actúa). Mantener <b>Y 1,5 s</b> para salir. En el quirófano tenés el monitor de endoscopía y, al lado, la pantalla de navegación.', 'vr quest oculus meta entrar realidad virtual anteojos controles mando joystick', [{ l: 'Entrar en VR', go: 1, fn: () => { botClose(); $('#btnVR').click(); } }]);
+  F('Pantalla de navegación (VR)', 'En el quirófano VR, al lado del monitor, está la estación de navegación con los <b>tres planos de la tomografía</b> (axial, coronal y sagital) centrados en la punta del instrumento que tengas en la mano (o en la óptica). Funciona con el fantoma (TC sintética a 1 mm) y con una <b>TC real</b> cargada. Abajo a la derecha te marca la <b>estructura de riesgo más cercana</b> y a cuántos mm está: verde > 5 mm, naranja 2–5 mm, rojo < 2 mm.', 'navegacion navegador stealth planos axial coronal sagital tc tomografia puntero distancia riesgo');
+  F('Lesión de la carótida interna', 'Sale un <b>chorro pulsátil</b> de sangre arterial que puede cegar la óptica. Conducta: mantené la calma y la visión — <b>aspirador grueso sobre el chorro</b> (ideal dos aspiradores, a cuatro manos), compresión con <b>parche de músculo machacado</b> o cotonoides, avisá a anestesia (control de presión, reposición) y <b>angiografía urgente</b> para tratamiento endovascular. Nada de monopolar. <kbd>Espacio</kbd> limpia la lente. En el simulador, el bipolar sostenido 4 s cierra el desgarro.', 'carotida carotideo chorro sangrado arterial lesion catastrofe hemorragia masiva que hago');
+  F('Cómo controlar un sangrado', 'Aspirador para ver el punto que sangra, después <b>bipolar</b> sostenido sobre ese punto hasta que se cierre. El monopolar coagula más rápido pero es peligroso cerca de órbita, base de cráneo, óptico y carótida. <kbd>Espacio</kbd> = lavado y aspiración general. Arterias que sangran en el simulador: etmoidales anterior y posterior, esfenopalatina, septal posterior, maxilar interna, palatina descendente, carótida.', 'sangrado sangra controlar coagular bipolar hemostasia aspirar');
+  F('Fístula de LCR', 'Si lesionás la lámina cribosa, la fóvea etmoidal, la pared posterior del frontal, el diafragma selar o la dura del clivus, gotea <b>líquido claro como agua</b>. No se corta con el bipolar: se sella rotando el <b>colgajo nasoseptal (Hadad)</b> sobre el defecto.', 'lcr fistula liquido cefalorraquideo base craneo dura gotea agua claro', [{ l: '▶ Colgajo de Hadad', go: 1, fn: () => { startProc('hadad'); botClose(); } }]);
+  F('Fantomas y modelos', '<b>Genérico</b>: anatomía completa para aprender. Los <b>fantomas</b> numerados son variantes con dificultades (septum desviado, poliposis, angiofibroma, etc.) y el <b>Fantoma 7 · TC real</b> usa una tomografía real. Elegilos en el panel izquierdo.', 'fantoma fantomas modelo modelos generico variante paciente septum desviado');
+  F('Cargar una TC real (DICOM)', 'En el modo <b>TC real</b> podés abrir una tomografía en DICOM (carpeta o .zip). El simulador arma la vista endoscópica desde la TC, ponés marcas de riesgo (carótida, óptico, base de cráneo) y podés guardar el caso para reusarlo.', 'tc tomografia dicom real cargar abrir caso paciente subir zip');
+  F('Ópticas de 0°, 30°, 45° y 70°', 'Cambiá la óptica con la tecla <kbd>O</kbd> o los botones. Con las anguladas rotá la óptica con <kbd>Z</kbd>/<kbd>X</kbd> (en VR, stick ←→). 0° para la cavidad y el etmoides; 30°–45° para el ostium maxilar y el receso frontal; 70° para el frontal y el maxilar.', 'optica angulo 0 30 45 70 grados angulada lente endoscopio');
+  F('Instrumentos', 'Teclas <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> y <kbd>U</kbd>: pinza cortante, drill, bipolar, monopolar, aspirador, pinza de agarre, retrógrada, palpador bolita, Freer, shaver, bisturí y porta-agujas. La punta sigue al mouse; clic o mantener = actuar.', 'instrumento instrumentos pinza drill fresa shaver bipolar monopolar aspirador freer palpador bolita retrograda cambiar');
+  F('Márgenes de seguridad', 'Reparos que no se cruzan: <b>lámina papirácea</b> (órbita) a lateral, <b>base de cráneo</b> arriba (desciende hacia atrás; lámina cribosa más baja — Keros), <b>arteria etmoidal anterior</b> en el techo detrás del receso frontal, en el esfenoides <b>nervio óptico</b> (superolateral) y <b>carótida</b> (lateral). Trabajá de medial a lateral y de abajo hacia arriba, y entrá al esfenoides por medial e inferior.', 'seguridad margen margenes riesgo peligro reparos orbita base craneo keros papiracea');
+  F('Calificar y sugerir', 'Con el botón <b>★ Calificar y sugerir</b> (abajo a la derecha) nos dejás tu puntaje y qué mejorarías.', 'calificar sugerir opinion sugerencia comentario puntaje');
+  F('¿Qué estoy viendo?', '', 'que estoy viendo esto identificar estructura centro cruz', [{ l: '🔎 Decime qué está en la cruz', go: 1, fn: () => botSay(botWhat()) }]);
+}
+function botWhat() {
+  const n = ($('#infoName') || {}).textContent || '', t = ($('#infoText') || {}).textContent || '';
+  if (!n || n === '—') return { title: 'Nada en la cruz', html: 'Apuntá el centro del endoscopio (la cruz) a una estructura y preguntame de nuevo.' };
+  return { title: n, html: t };
+}
+function botNow() {   // si hay un procedimiento guiado en curso, qué hacer ahora
+  if (!G.on || !G.proc) return null;
+  const st = G.proc.steps[G.i]; if (!st) return null;
+  return { title: `${G.proc.name} · paso ${G.i + 1} de ${G.proc.steps.length}`, html: `<b>${st.t}</b>: ${st.d}` };
+}
+function botAnswer(q) {
+  const nq = botNorm(q);
+  if (botToks(q).length <= 1 && /\b(que hago|ahora que|siguiente|proximo paso|que sigue)\b/.test(nq)) { const r = botNow(); if (r) return { ...r, more: [] }; }
+  if (/\b(que (estoy viendo|es esto|veo)|esto que es)\b/.test(nq)) return { ...botWhat(), more: [] };
+  if (/^(hola|buenas|buen dia|buenas tardes|buenas noches|que tal)\b/.test(nq)) return { title: '¡Hola!', html: 'Preguntame por una estructura (<i>«¿dónde está el agger nasi?»</i>), un procedimiento (<i>«cómo hago una esfenoidotomía»</i>), los controles o el modo VR.', more: botStarters() };
+  const qt = botToks(q); if (!qt.length) return null;
+  const sc = BOT.kb.map(e => {
+    let s = 0;
+    for (const t of qt) s += Math.max(3 * botTokMatch(t, e.T), 2 * botTokMatch(t, e.K), 0.6 * botTokMatch(t, e.X));
+    if (e.kind === 'proc' && /\b(como|hago|hacer|pasos|tecnica|procedimiento)\b/.test(nq)) s *= 1.25;
+    if (e.kind === 'anat' && /\b(que es|donde|ubicacion|relacion)\b/.test(nq)) s *= 1.15;
+    if (e.kind === 'faq' && /\b(que hago|como (controlo|hago|se)|conducta|manejo)\b/.test(nq)) s *= 1.2;
+    return { e, s: s / Math.pow(e.T.size + 1, 0.15) };
+  }).sort((a, b) => b.s - a.s);
+  if (!sc.length || sc[0].s < 1.5) return null;
+  const top = sc[0].e, seen = new Set([botNorm(top.title).trim()]), more = sc.slice(1, 9).filter(x => x.s > Math.max(1.5, sc[0].s * 0.45) && !seen.has(botNorm(x.e.title).trim()) && seen.add(botNorm(x.e.title).trim())).slice(0, 3).map(x => x.e);
+  if (top.title === '¿Qué estoy viendo?') return { ...botWhat(), more };
+  return { title: top.title, html: top.html, acts: top.acts, more };
+}
+function botStarters() { return ['Controles VR', '¿Qué es el agger nasi?', 'Cómo hago un Draf IIa', 'Lesión de carótida', 'Pantalla de navegación', '¿Qué estoy viendo?'].map(t => ({ title: t, q: t })); }
+function botSay(r, user) {
+  const log = $('#botLog');
+  if (user) { const u = document.createElement('div'); u.className = 'bm u'; u.textContent = user; log.appendChild(u); }
+  const b = document.createElement('div'); b.className = 'bm b';
+  if (!r) { b.innerHTML = '<b class="t">No lo encontré</b>Probá con otras palabras (una estructura, un procedimiento, «controles», «VR», «sangrado»). Algunas ideas:'; r = { more: botStarters() }; }
+  else b.innerHTML = (r.title ? `<b class="t">${r.title}</b>` : '') + (r.html || '');
+  const chips = document.createElement('div'); chips.className = 'bchips';
+  for (const a of r.acts || []) { const k = document.createElement('button'); k.type = 'button'; k.className = a.go ? 'go' : ''; k.textContent = a.l; k.onclick = a.fn; chips.appendChild(k); }
+  for (const m of r.more || []) { const k = document.createElement('button'); k.type = 'button'; k.textContent = m.title; k.onclick = () => botAsk(m.q || m.title); chips.appendChild(k); }
+  if (chips.children.length) b.appendChild(chips);
+  log.appendChild(b); log.scrollTop = log.scrollHeight;
+}
+function botAsk(q) { q = (q || '').trim(); if (!q) return; if (!BOT.kb.length) botBuild(); botSay(botAnswer(q), q); }
+function botOpen() {
+  if (!BOT.kb.length) botBuild();
+  $('#botBox').style.display = 'flex'; BOT.open = true;
+  if (!$('#botLog').children.length) botSay({ title: '¡Hola! Soy el asistente del simulador', html: 'Respondo dudas de <b>anatomía</b>, <b>procedimientos</b> (y te los arranco guiados), <b>controles</b> y <b>VR</b>. Escribí tu pregunta o tocá una opción:', more: botStarters() });
+  setTimeout(() => $('#botIn').focus(), 30);
+}
+function botClose() { $('#botBox').style.display = 'none'; BOT.open = false; }
+$('#botBtn').onclick = () => BOT.open ? botClose() : botOpen();
+$('#botX').onclick = botClose;
+$('#botForm').onsubmit = e => { e.preventDefault(); const v = $('#botIn').value; $('#botIn').value = ''; botAsk(v); };
+['keydown', 'keyup'].forEach(ev => $('#botBox').addEventListener(ev, e => e.stopPropagation()));   // escribir en el chat no mueve el endoscopio
+
+window.__sim = { BOT, botAsk, botAnswer, botOpen, WZ, addBleed, checkDanger, jets, splats, CAROTID, NAV, NAV_CAPS, drawNav, buildNavVolume, loadNavStation, navG, instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
 </script>
 <script src="acceso.js"></script>
 <script src="pwa.js"></script>

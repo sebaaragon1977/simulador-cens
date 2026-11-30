@@ -13,7 +13,7 @@
   async function rpc(fn, args) {
     const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
     const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = t; }
-    if (!r.ok) throw new Error((d && d.message) || 'Error de conexión');
+    if (!r.ok) { const er = new Error((d && d.message) || 'Error de conexión'); er.estado = d && d.hint; throw er; }
     return d;
   }
   async function pinHash(mail, pin) {
@@ -33,6 +33,8 @@
   #censAcc button{margin-top:14px;width:100%;padding:10px;border:0;border-radius:8px;background:#3fbf9b;color:#04120d;font-weight:700;font-size:15px;cursor:pointer}
   #censAcc button.sec{background:transparent;color:#9fd8c6;border:1px solid #2f5b4f;margin-top:8px;font-weight:500}
   #censAcc .err{color:#ff9c8f;font-size:12.5px;min-height:16px;margin-top:8px}
+  #censAcc .aviso{background:#16241f;border:1px solid #2f5b4f;border-radius:10px;padding:12px 13px;font-size:13.5px;line-height:1.45;margin:6px 0 4px}
+  #censAcc .aviso.mal{background:#2a1716;border-color:#6b3430}
   #censAcc .stars{display:flex;gap:6px;justify-content:center;font-size:30px;cursor:pointer;margin:6px 0}
   #censAcc .stars span{opacity:.3} #censAcc .stars span.on{opacity:1}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -60,8 +62,21 @@
         const uid = await rpc('cens_ingresar', { p_email: m, p_pin: await pinHash(m, p) });
         if (!uid) { $('#aErr').textContent = 'Mail o clave incorrectos.'; $('#aGo').disabled = false; return; }
         entrar(uid, m);
-      } catch (e) { $('#aErr').textContent = e.message; $('#aGo').disabled = false; }
+      } catch (e) {
+        if (e.estado === 'pendiente' || e.estado === 'bloqueado') { localStorage.setItem(LS_MAIL, m.toLowerCase()); vistaEstado(e.estado, e.message); return; }
+        $('#aErr').textContent = e.message; $('#aGo').disabled = false;
+      }
     };
+  }
+  // Cuenta pendiente de aprobación o con el acceso cortado
+  function vistaEstado(estado, msg) {
+    const pend = estado === 'pendiente';
+    show(`<h2>${pend ? 'Solicitud en revisión' : 'Acceso suspendido'}</h2>
+      <div class="aviso${pend ? '' : ' mal'}">${msg || (pend
+        ? 'Tu cuenta todavía está pendiente de aprobación. Cuando el Dr. Sebastián Aragón la habilite vas a poder ingresar con tu mail y tu clave.'
+        : 'Tu acceso al simulador está suspendido. Si creés que es un error, escribile al Dr. Sebastián Aragón.')}</div>
+      <button id="sOk">Volver al ingreso</button>`);
+    $('#sOk').onclick = () => vistaIngreso();
   }
   function vistaRegistro() {
     show(`<h2>Registro (una sola vez)</h2><p>Después entrás siempre con tu mail y tu clave.</p>
@@ -81,15 +96,22 @@
       if (!pr) { $('#rErr').textContent = 'Completá la provincia o estado.'; return; }
       if (p.length !== 4 || p !== $('#rPin2').value) { $('#rErr').textContent = 'La clave tiene que tener 4 dígitos y coincidir.'; return; }
       $('#rGo').disabled = true; $('#rErr').textContent = '';
-      try { const uid = await rpc('cens_registrar', { p_email: m, p_pais: pa, p_provincia: pr, p_pin: await pinHash(m, p) }); entrar(uid, m); }
-      catch (e) { $('#rErr').textContent = e.message; $('#rGo').disabled = false; }
+      try {
+        await rpc('cens_registrar', { p_email: m, p_pais: pa, p_provincia: pr, p_pin: await pinHash(m, p) });
+        localStorage.setItem(LS_MAIL, m.toLowerCase());
+        show(`<h2>¡Registro recibido!</h2>
+          <div class="aviso">Tu solicitud quedó registrada. El Dr. Sebastián Aragón la revisa y te habilita el acceso.<br><br>
+          Cuando esté aprobada, ingresás con tu mail (<b>${m.replace(/[<>&"]/g, '')}</b>) y la clave de 4 dígitos que elegiste.</div>
+          <button id="rOk">Entendido</button>`);
+        $('#rOk').onclick = () => vistaIngreso();
+      } catch (e) { $('#rErr').textContent = e.message; $('#rGo').disabled = false; }
     };
   }
   function entrar(uid, mail) {
     localStorage.setItem(LS_MAIL, mail.trim().toLowerCase()); sessionStorage.setItem(SS_UID, uid);
     rpc('cens_registrar_sesion', { p_usuario: uid, p_fantoma: fantoma(), p_vr: false }).catch(() => { });
     const n = (+localStorage.getItem(LS_N) || 0) + 1; localStorage.setItem(LS_N, n);
-    hide();
+    hide(); vigilar();
     if (n === 3 && !localStorage.getItem(LS_ENC)) setTimeout(() => vistaEncuesta(true), 20 * 60 * 1000);   // pedir opinión en la 3.ª sesión, a los 20 minutos
   }
   function vistaEncuesta(auto) {
@@ -109,14 +131,30 @@
       catch (e) { $('#eErr').textContent = e.message; $('#eGo').disabled = false; }
     };
   }
-  // VR: registra que la sesión pasó a realidad virtual
-  window.censAccesoVR = () => { const uid = sessionStorage.getItem(SS_UID); if (uid) rpc('cens_registrar_sesion', { p_usuario: uid, p_fantoma: fantoma(), p_vr: true }).catch(() => { }); };
+  // Revisa cada 5 minutos (y al volver a la pestaña) que el acceso siga habilitado: si se lo cortan, sale en el momento.
+  let vigilando = false;
+  async function chequear() {
+    const uid = sessionStorage.getItem(SS_UID); if (!uid) return true;
+    let st; try { st = await rpc('cens_estado', { p_usuario: uid }); } catch (e) { return true; }   // sin conexión: no lo saca
+    if (st === 'aprobado') return true;
+    sessionStorage.removeItem(SS_UID);
+    try { const xs = window.censRenderer && window.censRenderer.xr.getSession(); if (xs) xs.end(); } catch (e) { }
+    if (st === 'pendiente' || st === 'bloqueado') vistaEstado(st); else vistaIngreso();
+    return false;
+  }
+  function vigilar() {
+    if (vigilando) return; vigilando = true;
+    setInterval(chequear, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chequear(); });
+  }
+  // VR: registra que la sesión pasó a realidad virtual (y confirma que el acceso sigue habilitado)
+  window.censAccesoVR = () => { const uid = sessionStorage.getItem(SS_UID); if (uid) { chequear(); rpc('cens_registrar_sesion', { p_usuario: uid, p_fantoma: fantoma(), p_vr: true }).catch(() => { }); } };
   window.censEncuesta = () => vistaEncuesta(false);
   const start = () => {
     const btn = document.createElement('button'); btn.textContent = '★ Calificar y sugerir'; btn.title = 'Contanos qué mejorarías';
     btn.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:16px;border:1px solid #2f5b4f;background:#0f1a17;color:#9fd8c6;font-size:12.5px;cursor:pointer';
     btn.onclick = () => vistaEncuesta(false); document.body.appendChild(btn);
-    if (sessionStorage.getItem(SS_UID)) return;   // misma pestaña ya ingresada (recarga o cambio de fantoma)
+    if (sessionStorage.getItem(SS_UID)) { chequear().then(ok => { if (ok) vigilar(); }); return; }   // misma pestaña ya ingresada (recarga o cambio de fantoma)
     vistaIngreso();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

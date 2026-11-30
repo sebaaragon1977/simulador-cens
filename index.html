@@ -273,7 +273,7 @@ const WORLD_LAYER = 3;          // objetos visibles sólo en la vista VR del qui
 const VR_S = 0.004;             // referencia de la maqueta ampliada ×4 (velocidades y grosores pensados a esa escala)
 const vrS = () => 0.001 * (VRSET.scale || 1);   // escala VR elegida: 1 = paciente de tamaño real (por defecto), 2–4 = maqueta ampliada
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true }); window.censRenderer = renderer;   // acceso.js cierra la sesión VR si se corta el acceso
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -5988,7 +5988,7 @@ $('#botForm').onsubmit = e => { e.preventDefault(); const v = $('#botIn').value;
 
 window.__sim = { BOT, botAsk, botAnswer, botOpen, WZ, addBleed, checkDanger, jets, splats, CAROTID, NAV, NAV_CAPS, drawNav, buildNavVolume, loadNavStation, navG, instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
 </script>
-<script src="acceso.js"></script>
+<script src="acceso.js?v=20261130"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

@@ -210,7 +210,7 @@
     <b>Apuntar y navegar</b>: en <i>Explorar</i>, clic sobre un punto = el endoscopio gira y viaja hasta ahí (arrastrar = orientar). Con pinza/drill: <kbd>Alt</kbd>+clic o <kbd>N</kbd> (punto bajo el mouse) · <kbd>T</kbd> = viajar al centro de la cruz · cualquier tecla cancela<br>
     <b>Endoscopio</b>: <kbd>W</kbd>/<kbd>S</kbd> o rueda avanza/retrocede (hacia donde mira la óptica: con 70° mirando arriba, sube) · <kbd>A</kbd>/<kbd>D</kbd> lateral · <kbd>R</kbd>/<kbd>F</kbd> arriba/abajo · flechas o arrastre con botón derecho: orientar · <kbd>Z</kbd>/<kbd>X</kbd> rotar la óptica angulada · <kbd>O</kbd> cambiar óptica · <kbd>Shift</kbd> lento<br>
     <b>Instrumento</b>: la punta sigue al mouse · <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>U</kbd> (porta-agujas) cambiar · retrógrada: clic = muerde hacia adelante · palpador bolita: apoyar en la unciforme y arrastrar hacia el septum · pinza: clic = cortar · drill: mantener = fresar · bipolar/monopolar: mantener sobre el punto que sangra = coagular · aspirador: mantener = aspirar sangre · Freer: apoyar sobre el cornete medio o inferior y arrastrar a los lados = medializar/lateralizar · <kbd>Espacio</kbd> lavado-aspiración general<br>
-    <b>Quest 2</b>: <b>control izquierdo = endoscopio</b>: moverlo orienta la óptica en todas las direcciones · stick ↑↓ = avanzar/retroceder dentro de la nariz · stick ←→ = rotar la óptica · <b>gatillo = cambiar de instrumento</b> · X = cambiar ángulo de óptica · Y = ver/ocultar maqueta (<b>mantener Y 1,5 s = salir de VR</b>) · grip = mover maqueta · clic del stick (mantenido) = viajar al punto de la cruz. Con una sola fosa elegida, la óptica y el instrumento no cruzan el tabique ("Ambas fosas" lo habilita). <b>Control derecho = instrumento</b>: moverlo lo dirige en todos los ángulos · stick ↑↓ = avanzar/retraer el instrumento · clic del stick = volver a la posición inicial · <b>gatillo = accionar</b> (cortar, fresar, coagular, aspirar…) · A = instrumento anterior · B = estructuras de riesgo · <b>grip = 3D encendido/apagado</b> · en monopolar, el clic del stick cambia corte/coagulación.
+    <b>Quest 2</b>: <b>control izquierdo = endoscopio</b>: moverlo orienta la óptica en todas las direcciones · stick ↑↓ = avanzar/retroceder dentro de la nariz · stick ←→ = rotar la óptica · <b>gatillo = cambiar de instrumento</b> (o tocá con la punta del instrumento el <b>panel de instrumental</b> que flota abajo a tu derecha) · X = cambiar ángulo de óptica · Y = ver/ocultar maqueta (<b>mantener Y 1,5 s = salir de VR</b>) · grip = mover maqueta · clic del stick (mantenido) = viajar al punto de la cruz. Con una sola fosa elegida, la óptica y el instrumento no cruzan el tabique ("Ambas fosas" lo habilita). <b>Control derecho = instrumento</b>: moverlo lo dirige en todos los ángulos · stick ↑↓ = avanzar/retraer el instrumento · clic del stick = volver a la posición inicial · <b>gatillo = accionar</b> (cortar, fresar, coagular, aspirar…) · A = instrumento anterior · B = estructuras de riesgo · <b>grip = 3D encendido/apagado</b> · en monopolar, el clic del stick cambia corte/coagulación.
   </div>
 </div>
 
@@ -2222,6 +2222,7 @@ function setBoth(v, quiet) {
 function clampFossa(wp) {   // sólo VR y con una fosa: no se cruza el plano del tabique
   if (VRSET.both || !state.vr) return false;
   const l = anatomy.worldToLocal(wp.clone()); let hit = false;
+  if (l.distanceTo(state.model === 'ct' ? (CT.entry[state.side] || l) : V(6, 14, 2)) > 140) return false;   // a más de 14 cm de la narina no hay tabique que respetar
   if (state.model === 'ct') {
     const b = CT.cx; if (state.side > 0 && l.x > b - 0.8) { l.x = b - 0.8; hit = true; } else if (state.side < 0 && l.x < b + 0.8) { l.x = b + 0.8; hit = true; }
   } else { const lim = PH5 ? septX(l.y, WZi(l.z), 1) : 0.8; if (l.x < lim) { l.x = lim; hit = true; } }
@@ -2251,6 +2252,205 @@ function vrCycleTool(step) {
   if (drilling) drilling = false; using = false; if (typeof freerGrab !== 'undefined' && freerGrab) endFreer();
   setTool(VR_TOOLS[(VR_TOOLS.indexOf(state.tool) + step + VR_TOOLS.length) % VR_TOOLS.length]); state.instrExt = 0; haptic(0.3, 30);
 }
+/* ---- v30 · Panel de instrumental (VR): botones gráficos que se tocan con la punta del instrumento ----
+   Flota abajo a la derecha, en diagonal, al lado del paciente (donde estaría la mesa de Mayo), a la altura de las manos
+   e inclinado hacia el cirujano: no tapa el monitor de endoscopía ni la pantalla de navegación, que están adelante y arriba.
+   Tocar un botón con la punta = elegir ese instrumento (vibra). También sirve apuntar al botón y apretar el gatillo derecho.
+   Tocar de nuevo el monopolar cambia corte / coagulación. "Riesgo" = estructuras de riesgo (rayos X); "Óptica" = 0/30/45/70°. */
+const TP = (() => {
+  const W = 0.44, H = 0.30, COLS = 5, ROWS = 3, HEAD = 0.052;   // metros
+  const ITEMS = [
+    ['pinza', 'Pinza cortante'], ['drill', 'Fresa'], ['shaver', 'Shaver'], ['aspirador', 'Aspirador'], ['bipolar', 'Bipolar'],
+    ['monopolar', 'Monopolar'], ['freer', 'Freer'], ['ball', 'Palpador'], ['retro', 'Retrógrada'], ['grasp', 'P. de agarre'],
+    ['scalpel', 'Bisturí'], ['suture', 'Porta-agujas'], ['none', 'Sólo óptica'], ['xray', 'Riesgo'], ['optic', 'Óptica']
+  ];
+  const PX = 1024, PY = Math.round(PX * H / W), k = PX / W;   // píxeles por metro
+  const cv = document.createElement('canvas'); cv.width = PX; cv.height = PY;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const g = new THREE.Group(); g.name = 'panelInstrumental';
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+  face.position.z = 0.004; g.add(face);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.016, H + 0.016, 0.008), new THREE.MeshStandardMaterial({ color: 0x1a2229, roughness: 0.5, metalness: 0.4 }));
+  g.add(back);
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.016, H + 0.016)), new THREE.LineBasicMaterial({ color: 0x4fd1a5, transparent: true, opacity: 0.7 }));
+  rim.position.z = 0.0045; g.add(rim);
+  const dot = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.0075, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
+  dot.renderOrder = 40; dot.visible = false; g.add(dot);
+  const tipBall = new THREE.Mesh(new THREE.SphereGeometry(0.004, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9fffd0 }));   // punta visible si no hay instrumento en la mano
+  tipBall.visible = false; scene.add(tipBall);
+  g.traverse(o => o.layers.set(WORLD_LAYER)); tipBall.layers.set(WORLD_LAYER);
+  g.visible = false; scene.add(g);
+
+  // rectángulo de cada botón en coordenadas del panel (metros, centro = 0,0; y hacia arriba)
+  const pad = 0.012, bw = (W - pad * (COLS + 1)) / COLS, bh = (H - HEAD - pad * (ROWS + 1)) / ROWS;
+  const rects = ITEMS.map((it, i) => {
+    const c = i % COLS, r = Math.floor(i / COLS);
+    const x0 = -W / 2 + pad + c * (bw + pad), y1 = H / 2 - HEAD - pad - r * (bh + pad);
+    return { id: it[0], name: it[1], x0, x1: x0 + bw, y0: y1 - bh, y1 };
+  });
+  const toPx = (x, y) => [(x + W / 2) * k, (H / 2 - y) * k];
+
+  // ---- íconos (dibujados en diagonal: mango abajo a la izquierda, punta arriba a la derecha) ----
+  function steel(c, x0, y0, x1, y1) { const gr = c.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, '#6f7a84'); gr.addColorStop(0.45, '#f2f6f9'); gr.addColorStop(1, '#8a949d'); return gr; }
+  function rod(c, a, b, w, col) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+  function icon(c, id, cx, cy, s) {
+    c.save(); c.translate(cx, cy); c.scale(s / 100, s / 100);
+    const st = steel(c, -40, -40, 40, 40), A = [-42, 42], B = [26, -26];
+    const handle = () => { rod(c, [-46, 46], [-30, 30], 13, '#3a434c'); rod(c, [-46, 46], [-30, 30], 5, '#59636d'); };
+    switch (id) {
+      case 'pinza': case 'grasp': {
+        handle(); rod(c, A, B, 6, st);
+        c.save(); c.translate(...B); c.rotate(-Math.PI / 4);
+        c.fillStyle = st; c.strokeStyle = '#2b3138'; c.lineWidth = 1.5;
+        if (id === 'pinza') {   // copas de Blakesley abiertas
+          c.beginPath(); c.ellipse(13, -7, 15, 6, -0.38, 0, 7); c.fill(); c.stroke();
+          c.beginPath(); c.ellipse(13, 5, 15, 5, 0.12, 0, 7); c.fill(); c.stroke();
+          c.fillStyle = '#2b3138'; c.beginPath(); c.ellipse(15, -8, 9, 2.5, -0.38, 0, 7); c.fill();
+        } else {                // mordazas dentadas
+          c.beginPath(); c.moveTo(0, -4); c.lineTo(30, -15); c.lineTo(32, -7); c.lineTo(2, 2); c.fill(); c.stroke();
+          c.beginPath(); c.moveTo(0, 3); c.lineTo(32, 5); c.lineTo(32, 13); c.lineTo(0, 9); c.fill(); c.stroke();
+          c.strokeStyle = '#2b3138'; for (let x = 8; x < 29; x += 5) { c.beginPath(); c.moveTo(x, -4 - x * 0.3); c.lineTo(x + 2, -1 - x * 0.3); c.stroke(); }
+        }
+        c.restore(); break; }
+      case 'retro': {
+        handle(); rod(c, A, [30, -30], 6, st);
+        c.save(); c.translate(30, -30); c.rotate(-Math.PI / 4); c.fillStyle = st; c.strokeStyle = '#2b3138'; c.lineWidth = 1.5;
+        c.fillRect(-6, -4, 14, 8); c.strokeRect(-6, -4, 14, 8);
+        c.lineWidth = 5; c.strokeStyle = st; c.lineCap = 'round'; c.beginPath(); c.moveTo(6, -3); c.lineTo(6, -15); c.lineTo(-12, -15); c.lineTo(-12, -9); c.stroke();   // mordida que mira hacia el mango
+        c.fillStyle = '#ff9c8f'; c.beginPath(); c.moveTo(-22, -12); c.lineTo(-16, -16); c.lineTo(-16, -8); c.closePath(); c.fill(); c.restore(); break; }
+      case 'drill': {
+        rod(c, [-48, 48], [-24, 24], 17, '#4a535c'); rod(c, [-48, 48], [-24, 24], 7, '#6c7782');
+        rod(c, [-24, 24], [20, -20], 5, st);
+        const gr = c.createRadialGradient(24, -26, 2, 28, -28, 13); gr.addColorStop(0, '#fff6cc'); gr.addColorStop(0.5, '#e0c77e'); gr.addColorStop(1, '#8a6d22');
+        c.fillStyle = gr; c.beginPath(); c.arc(27, -27, 12, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(80,60,10,.7)'; c.lineWidth = 1.4; for (let a = 0; a < 6; a++) { c.beginPath(); c.arc(27, -27, 12, a, a + 0.5); c.stroke(); }
+        break; }
+      case 'shaver': {
+        rod(c, [-48, 48], [-20, 20], 20, '#3d4650'); rod(c, [-48, 48], [-20, 20], 8, '#5c6772');
+        rod(c, [-20, 20], [30, -30], 9, st);
+        c.save(); c.translate(26, -26); c.rotate(-Math.PI / 4); c.fillStyle = '#20262c'; c.fillRect(-7, -4.5, 12, 4.5);
+        c.strokeStyle = '#d7dde2'; c.lineWidth = 1.2; for (let x = -6; x < 5; x += 3) { c.beginPath(); c.moveTo(x, -4.5); c.lineTo(x + 1.5, -1.5); c.stroke(); } c.restore();
+        c.fillStyle = '#9fd8c6'; c.font = 'bold 11px system-ui'; c.save(); c.translate(-30, 22); c.rotate(-Math.PI / 4); c.fillText('XOMED', -16, 4); c.restore();
+        break; }
+      case 'aspirador': {
+        rod(c, [-46, 46], [-28, 28], 12, '#8d969f'); c.fillStyle = '#2b3138'; c.beginPath(); c.arc(-36, 36, 3.5, 0, 7); c.fill();   // orificio para el pulgar
+        c.strokeStyle = st; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-28, 28); c.lineTo(14, -14); c.quadraticCurveTo(22, -22, 34, -22); c.stroke();
+        c.fillStyle = '#1a1e22'; c.beginPath(); c.arc(35, -22, 2.6, 0, 7); c.fill(); break; }
+      case 'bipolar': {
+        for (const o of [-5, 5]) {
+          rod(c, [-44 + o, 44 + o], [16 + o, -16 + o], 6, '#2f6fd6');
+          rod(c, [16 + o, -16 + o], [27 + o * 0.5, -27 + o * 0.5], 4, st);
+        }
+        c.fillStyle = 'rgba(255,170,90,.8)'; c.beginPath(); c.arc(30, -30, 3.2, 0, 7); c.fill(); break; }
+      case 'monopolar': {
+        rod(c, [-46, 46], [-28, 28], 12, '#e8c23a'); rod(c, [-28, 28], [16, -16], 6, '#e8c23a'); rod(c, [16, -16], [30, -30], 2.5, st);
+        c.fillStyle = state.monoMode === 'cut' ? '#ffd166' : '#6ab7ff';
+        c.beginPath(); c.moveTo(-8, -34); c.lineTo(-20, -10); c.lineTo(-11, -10); c.lineTo(-18, 10); c.lineTo(0, -16); c.lineTo(-9, -16); c.closePath(); c.fill();
+        break; }
+      case 'freer': {
+        rod(c, [-46, 46], [-26, 26], 10, '#8d969f'); rod(c, [-26, 26], [14, -14], 3.5, st);
+        c.save(); c.translate(22, -22); c.rotate(-Math.PI / 4); c.fillStyle = st; c.strokeStyle = '#2b3138'; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(-10, 0); c.quadraticCurveTo(2, -8, 13, 0); c.quadraticCurveTo(2, 8, -10, 0); c.fill(); c.stroke(); c.restore(); break; }
+      case 'ball': {
+        rod(c, [-46, 46], [-26, 26], 10, '#8d969f');
+        c.strokeStyle = st; c.lineWidth = 3.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-26, 26); c.lineTo(16, -16); c.lineTo(30, -16); c.stroke();
+        const gr = c.createRadialGradient(31, -18, 1, 32, -16, 6); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#8a949d');
+        c.fillStyle = gr; c.beginPath(); c.arc(32, -16, 5.5, 0, 7); c.fill(); break; }
+      case 'scalpel': {
+        rod(c, [-46, 46], [-8, 8], 9, '#b9c1c8');
+        c.save(); c.translate(-8, 8); c.rotate(-Math.PI / 4); c.fillStyle = st; c.strokeStyle = '#2b3138'; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(0, -4); c.lineTo(22, -5); c.quadraticCurveTo(38, -2, 42, 6); c.quadraticCurveTo(26, 8, 0, 4); c.closePath(); c.fill(); c.stroke(); c.restore(); break; }
+      case 'suture': {
+        handle(); rod(c, A, [18, -18], 5, st);
+        c.save(); c.translate(18, -18); c.rotate(-Math.PI / 4); c.fillStyle = st; c.fillRect(0, -4, 12, 8); c.restore();
+        c.strokeStyle = '#d7dde2'; c.lineWidth = 2.2; c.beginPath(); c.arc(30, -24, 11, Math.PI * 0.85, Math.PI * 2.1); c.stroke();   // aguja curva
+        c.strokeStyle = '#7a4fd6'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(19, -20); c.bezierCurveTo(8, -40, -10, -20, -24, -38); c.stroke(); break; }
+      case 'none': {   // endoscopio
+        rod(c, [-46, 46], [-26, 26], 16, '#30343a'); rod(c, [-30, 30], [-38, 14], 5, '#222');
+        rod(c, [-26, 26], [32, -32], 6, st); c.fillStyle = '#9fffd0'; c.beginPath(); c.arc(33, -33, 3, 0, 7); c.fill(); break; }
+      case 'xray': {
+        c.lineJoin = 'round'; c.strokeStyle = state.xray ? '#ffd166' : '#c9a24a'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(0, -40); c.lineTo(42, 34); c.lineTo(-42, 34); c.closePath(); c.stroke();
+        c.strokeStyle = '#ff4f45'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-26, 26); c.bezierCurveTo(-12, -2, 6, 30, 22, -2); c.stroke();   // carótida
+        c.strokeStyle = '#ffe14f'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-16, 2); c.lineTo(18, 14); c.stroke(); break; }
+      case 'optic': {
+        const a = (state.angle || 0) * Math.PI / 180;
+        c.strokeStyle = '#d7dde2'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 32, 0, 7); c.stroke();
+        c.fillStyle = 'rgba(159,255,208,.35)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 32, -Math.PI / 2 - a - 0.4, -Math.PI / 2 - a + 0.4); c.closePath(); c.fill();
+        rod(c, [0, 30], [0, 0], 5, st); rod(c, [0, 0], [-Math.sin(a) * 26, -Math.cos(a) * 26], 3, '#9fffd0');
+        break; }
+    }
+    c.restore();
+  }
+
+  let hover = null, flash = null, flashT = 0, latch = null, key = '';
+  function draw() {
+    const kk = [state.tool, state.monoMode, state.xray, state.angle, hover, flash].join('|'); if (kk === key) return; key = kk;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, PX, PY);
+    c.fillStyle = 'rgba(12,18,24,.93)'; c.beginPath(); c.roundRect(0, 0, PX, PY, 26); c.fill();
+    const cur = rects.find(r => r.id === state.tool);
+    c.fillStyle = '#9fffd0'; c.font = 'bold 34px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText('INSTRUMENTAL', 28, HEAD * k * 0.55);
+    const tw = c.measureText('INSTRUMENTAL').width; c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '25px system-ui';
+    c.fillText('· tocá un botón con la punta', 28 + tw + 14, HEAD * k * 0.55);
+    c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = 'bold 27px system-ui';
+    c.fillText(cur ? (cur.id === 'monopolar' ? 'Monopolar · ' + (state.monoMode === 'cut' ? 'corte' : 'coag.') : cur.name) : '', PX - 28, HEAD * k * 0.55);
+    for (const r of rects) {
+      const [x, y] = toPx(r.x0, r.y1), w = (r.x1 - r.x0) * k, h = (r.y1 - r.y0) * k;
+      const on = r.id === state.tool || (r.id === 'xray' && state.xray), hv = hover === r.id, fl = flash === r.id;
+      const gr = c.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, fl ? '#3fbf9b' : on ? '#1f5c4b' : hv ? '#34424f' : '#25303a'); gr.addColorStop(1, fl ? '#2a8f73' : on ? '#143d33' : hv ? '#27323c' : '#1a222a');
+      c.fillStyle = gr; c.beginPath(); c.roundRect(x, y, w, h, 18); c.fill();
+      c.lineWidth = on ? 5 : hv ? 4 : 2; c.strokeStyle = on ? '#4fd1a5' : hv ? '#cfe9ff' : '#3a4855'; c.stroke();
+      icon(c, r.id, x + w / 2, y + h * 0.4, Math.min(w, h) * 0.76);
+      c.fillStyle = on ? '#d8fff1' : '#dfe7ee'; c.font = `${on ? 'bold ' : ''}23px system-ui`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const lb = r.id === 'xray' ? `Riesgo ${state.xray ? '✓' : ''}` : r.id === 'optic' ? `Óptica ${state.angle}°` : r.id === 'monopolar' && state.tool === 'monopolar' ? (state.monoMode === 'cut' ? 'Mono · corte' : 'Mono · coag.') : r.name;
+      c.fillText(lb, x + w / 2, y + h - 14);
+    }
+    tex.needsUpdate = true;
+  }
+  function act(id) {
+    haptic(0.6, 45); flash = id; flashT = 0.25;
+    if (id === 'xray') { setXray(!state.xray); return; }
+    if (id === 'optic') { const A = [0, 30, 45, 70]; setAngle(A[(A.indexOf(state.angle) + 1) % 4]); return; }
+    if (id === 'monopolar' && state.tool === 'monopolar') { setMono(state.monoMode === 'cut' ? 'coag' : 'cut'); return; }
+    if (drilling) drilling = false; using = false; if (typeof freerGrab !== 'undefined' && freerGrab) endFreer();
+    setTool(id);
+  }
+  const _l = new THREE.Vector3(), _hp = new THREE.Vector3();
+  function place() {   // a la derecha del cirujano, a la altura de las manos; con la maqueta ampliada se corre un poco más a la derecha
+    const m = Math.max(0, (VRSET.scale || 1) - 1);
+    g.position.set(0.48 + 0.10 * m, 0.98, -0.12 + 0.04 * m);
+    g.lookAt(0.02, 1.66, 0.12 + 0.04 * m);   // de cara a los ojos del cirujano: queda inclinado como una bandeja
+    g.updateMatrixWorld(true);
+  }
+  place();
+  return {
+    get hover() { return hover; },
+    place,
+    show(v) { g.visible = v; if (!v) { dot.visible = false; tipBall.visible = false; hover = null; latch = null; } else { place(); key = ''; draw(); } },
+    // tip: punta del instrumento (mundo). Devuelve true si la punta está en la zona del panel (ahí no rige el límite del tabique).
+    update(tip, dt) {
+      if (flashT > 0) { flashT -= dt; if (flashT <= 0) flash = null; }
+      _l.copy(tip); g.worldToLocal(_l);
+      const inside = Math.abs(_l.x) < W / 2 + 0.03 && Math.abs(_l.y) < H / 2 + 0.03, zone = inside && _l.z > -0.08 && _l.z < 0.12;
+      let h = null;
+      if (zone) for (const r of rects) if (_l.x > r.x0 && _l.x < r.x1 && _l.y > r.y0 && _l.y < r.y1) { h = r.id; break; }
+      hover = h && _l.z < 0.07 ? h : null;
+      // tocar: la punta llega a 1 cm del botón. Hay que alejarse para volver a tocar.
+      if (zone && _l.z < 0.01 && hover && latch !== hover) { latch = hover; act(hover); }
+      if (!zone || _l.z > 0.03) latch = null;
+      if (zone && _l.z < 0.005 && Math.abs(_l.x) < W / 2 && Math.abs(_l.y) < H / 2) { _l.z = 0.005; _hp.copy(_l); g.localToWorld(_hp); tip.copy(_hp); }   // la punta se apoya sobre el panel, no lo atraviesa
+      dot.visible = zone && _l.z < 0.12; if (dot.visible) { dot.position.set(_l.x, _l.y, 0.006); dot.material.color.set(hover ? (latch ? 0x4fd1a5 : 0xffffff) : 0x8899aa); }
+      tipBall.visible = zone && state.tool === 'none'; if (tipBall.visible) tipBall.position.copy(tip);
+      draw();
+      return zone;
+    },
+    press() { if (hover) { latch = hover; act(hover); return true; } return false; },
+    group: g, canvas: cv, draw: () => { key = ''; draw(); }
+  };
+})();
 function vrFlyStart(down) {
   if (down) {
       const h = pick(endoCam.position, viewDir(), 150 * state.S);
@@ -2261,6 +2461,7 @@ function vrFlyStart(down) {
 function onTrigger(c, down) {
   if (c.userData.hand === 'left') { if (down) vrCycleTool(1); return; }
   if (c.userData.hand !== 'right') return;
+  if (down && TP.hover && TP.press()) return;   // gatillo sobre un botón del panel = elegirlo
   if (state.tool === 'pinza' && down) doBite(tipWorld.clone(), 2.2);
   if (state.tool === 'retro' && down) doBiteRetro(tipWorld.clone());
   if (state.tool === 'ball') { if (down) startBallVR(); else if (freerGrab) endFreer(); }
@@ -2293,9 +2494,9 @@ renderer.xr.addEventListener('sessionstart', () => {
   setLiteLook(true);
   state.vr = true; state.S = vrS(); state.scopeExt = 0; state.instrExt = 0; placeAnatomy(); vrRoom.visible = true; hemi.visible = true; orLamp.visible = true; amb.visible = false;
   shaft.scale.z = 0.12 / state.S - 4.5; endoCam.aspect = 4 / 3; endoCam.updateProjectionMatrix();
-  document.body.classList.add('invr'); hudKey = '';
+  document.body.classList.add('invr'); hudKey = ''; TP.show(true);
 });
-renderer.xr.addEventListener('sessionend', () => { patientG.visible = false;
+renderer.xr.addEventListener('sessionend', () => { patientG.visible = false; TP.show(false);
   setLiteLook(false);
   state.vr = false; state.S = 1; placeAnatomy(); vrRoom.visible = false; hemi.visible = false; orLamp.visible = false; amb.visible = true;
   shaft.scale.z = 140; onResize(); if (state.model === 'ct') placeScopeStart(); else goTo(TOUR[0]);
@@ -2753,7 +2954,7 @@ function updateVR(dt) {
       }
       if (edge(c, 3)) { state.instrExt = 0; if (state.tool === 'monopolar') setMono(state.monoMode === 'cut' ? 'coag' : 'cut'); }   // clic del stick: vuelve a la posición inicial (en monopolar, cambia corte/coagulación)
       tipWorld.copy(_p).addScaledVector(fwd, 0.12 + (state.instrExt || 0));
-      if (clampFossa(tipWorld)) septBuzz();
+      if (!TP.update(tipWorld, dt) && clampFossa(tipWorld)) septBuzz();   // sobre el panel de instrumental no rige el límite del tabique
       instr.position.copy(tipWorld); instr.quaternion.copy(_q);
       shaft.scale.z = Math.max(1, (0.12 + (state.instrExt || 0)) / state.S - 4.5);
       if (edge(c, 4)) vrCycleTool(-1);   // A = instrumento anterior
@@ -2958,7 +3159,7 @@ function drawHUD() {
   const g = hudCanvas.getContext('2d');
   g.clearRect(0, 0, 1024, 220); g.fillStyle = 'rgba(10,12,16,.85)'; g.fillRect(0, 0, 1024, 220);
   g.fillStyle = '#9fffd0'; g.font = 'bold 34px system-ui';
-  const toolN = { none: 'Explorar', pinza: 'Pinza cortante', drill: 'Drill', bipolar: 'Bipolar', monopolar: state.monoMode === 'cut' ? 'Monopolar (corte)' : 'Monopolar (coagulación)', aspirador: 'Aspirador', freer: 'Espátula de Freer', grasp: 'Pinza de agarre', retro: 'Pinza retrógrada', ball: 'Palpador bolita', suture: 'Porta-agujas con aguja curva' }[state.tool];
+  const toolN = { none: 'Explorar', pinza: 'Pinza cortante', drill: 'Drill', bipolar: 'Bipolar', monopolar: state.monoMode === 'cut' ? 'Monopolar (corte)' : 'Monopolar (coagulación)', aspirador: 'Aspirador', freer: 'Espátula de Freer', grasp: 'Pinza de agarre', retro: 'Pinza retrógrada', ball: 'Palpador bolita', suture: 'Porta-agujas con aguja curva', scalpel: 'Bisturí', shaver: 'Shaver' }[state.tool] || '';
   g.fillText(`${VRSET.both ? 'AMBAS FOSAS (entrada ' + (state.side > 0 ? 'der.' : 'izq.') + ')' : 'Fosa ' + (state.side > 0 ? 'DERECHA' : 'IZQUIERDA')} · Óptica ${state.angle}° · ${toolN} · ${STEREO.on ? '3D' : '2D'}`, 24, 50);
   g.fillStyle = '#fff'; g.font = '32px system-ui';
   g.fillText(G.on && G.proc ? `Paso ${Math.min(G.i + 1, G.proc.steps.length)}/${G.proc.steps.length}: ${G.done ? 'completado' : G.proc.steps[G.i].t}` : 'Centro: ' + (lookKey && INFO[lookKey] ? INFO[lookKey][0] : '—'), 24, 105);
@@ -5878,7 +6079,7 @@ $('#stereoSep').oninput = e => { STEREO.sep = +e.target.value; $('#stereoSepV').
 setStereo(STEREO.on);
 $('#chkBoth').checked = VRSET.both; $('#chkBoth').onchange = e => setBoth(e.target.checked);
 { const lbl = v => v <= 1 ? 'real' : v + '× maqueta'; $('#vrScale').value = VRSET.scale || 1; $('#vrScaleV').textContent = lbl(VRSET.scale || 1);
-  $('#vrScale').oninput = e => { VRSET.scale = +e.target.value; $('#vrScaleV').textContent = lbl(VRSET.scale); saveVRSet(); }; }
+  $('#vrScale').oninput = e => { VRSET.scale = +e.target.value; $('#vrScaleV').textContent = lbl(VRSET.scale); saveVRSet(); TP.place(); }; }
 $('#vrSmooth').value = VRSET.smooth; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%';
 $('#vrSmooth').oninput = e => { VRSET.smooth = +e.target.value; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%'; saveVRSet(); };
 
@@ -5917,7 +6118,8 @@ function botBuild() {
     botAdd('Controles · ' + m[1], line, 'controles teclas mouse como manejar mover usar ' + m[1], [], 'ctl');
   }));
   const F = (t, h, kw, acts) => botAdd(t, h, kw, acts, 'faq');
-  F('Entrar en VR (Meta Quest 2)', 'Abrí esta misma página en el navegador del Quest (Meta Quest Browser) y tocá <b>Entrar en VR</b>. <b>Control izquierdo = endoscopio</b> (moverlo orienta la óptica; stick ↑↓ avanza/retrocede; stick ←→ rota la óptica angulada). <b>Control derecho = instrumento</b> (pinza cortante, drill, bipolar…; el gatillo actúa). Mantener <b>Y 1,5 s</b> para salir. En el quirófano tenés el monitor de endoscopía y, al lado, la pantalla de navegación.', 'vr quest oculus meta entrar realidad virtual anteojos controles mando joystick', [{ l: 'Entrar en VR', go: 1, fn: () => { botClose(); $('#btnVR').click(); } }]);
+  F('Entrar en VR (Meta Quest 2)', 'Abrí esta misma página en el navegador del Quest (Meta Quest Browser) y tocá <b>Entrar en VR</b>. <b>Control izquierdo = endoscopio</b> (moverlo orienta la óptica; stick ↑↓ avanza/retrocede; stick ←→ rota la óptica angulada). <b>Control derecho = instrumento</b> (pinza cortante, drill, bipolar…; el gatillo actúa). Mantener <b>Y 1,5 s</b> para salir. En el quirófano tenés el monitor de endoscopía y, al lado, la pantalla de navegación. Abajo a tu derecha flota el <b>panel de instrumental</b>: tocá un botón con la punta del instrumento para cambiarlo.', 'vr quest oculus meta entrar realidad virtual anteojos controles mando joystick', [{ l: 'Entrar en VR', go: 1, fn: () => { botClose(); $('#btnVR').click(); } }]);
+  F('Panel de instrumental (VR)', 'En VR, abajo a tu derecha y al lado del paciente (como la mesa de instrumentos) flota un <b>panel con botones gráficos</b>: pinza cortante, fresa, shaver, aspirador, bipolar, monopolar, Freer, palpador, retrógrada, pinza de agarre, bisturí, porta-agujas y sólo óptica. <b>Tocá el botón con la punta del instrumento</b> (vibra al elegir) o apuntá y apretá el gatillo derecho. Tocar de nuevo el monopolar cambia corte/coagulación; <b>Riesgo</b> muestra las estructuras de riesgo y <b>Óptica</b> cambia 0/30/45/70°. No tapa el monitor ni la navegación.', 'panel instrumental instrumentos botones elegir cambiar instrumento vr quest mesa mayo tocar');
   F('Pantalla de navegación (VR)', 'En el quirófano VR, al lado del monitor, está la estación de navegación con los <b>tres planos de la tomografía</b> (axial, coronal y sagital) centrados en la punta del instrumento que tengas en la mano (o en la óptica). Funciona con el fantoma (TC sintética a 1 mm) y con una <b>TC real</b> cargada. Abajo a la derecha te marca la <b>estructura de riesgo más cercana</b> y a cuántos mm está: verde > 5 mm, naranja 2–5 mm, rojo < 2 mm.', 'navegacion navegador stealth planos axial coronal sagital tc tomografia puntero distancia riesgo');
   F('Lesión de la carótida interna', 'Sale un <b>chorro pulsátil</b> de sangre arterial que puede cegar la óptica. Conducta: mantené la calma y la visión — <b>aspirador grueso sobre el chorro</b> (ideal dos aspiradores, a cuatro manos), compresión con <b>parche de músculo machacado</b> o cotonoides, avisá a anestesia (control de presión, reposición) y <b>angiografía urgente</b> para tratamiento endovascular. Nada de monopolar. <kbd>Espacio</kbd> limpia la lente. En el simulador, el bipolar sostenido 4 s cierra el desgarro.', 'carotida carotideo chorro sangrado arterial lesion catastrofe hemorragia masiva que hago');
   F('Cómo controlar un sangrado', 'Aspirador para ver el punto que sangra, después <b>bipolar</b> sostenido sobre ese punto hasta que se cierre. El monopolar coagula más rápido pero es peligroso cerca de órbita, base de cráneo, óptico y carótida. <kbd>Espacio</kbd> = lavado y aspiración general. Arterias que sangran en el simulador: etmoidales anterior y posterior, esfenopalatina, septal posterior, maxilar interna, palatina descendente, carótida.', 'sangrado sangra controlar coagular bipolar hemostasia aspirar');
@@ -5986,7 +6188,7 @@ $('#botX').onclick = botClose;
 $('#botForm').onsubmit = e => { e.preventDefault(); const v = $('#botIn').value; $('#botIn').value = ''; botAsk(v); };
 ['keydown', 'keyup'].forEach(ev => $('#botBox').addEventListener(ev, e => e.stopPropagation()));   // escribir en el chat no mueve el endoscopio
 
-window.__sim = { BOT, botAsk, botAnswer, botOpen, WZ, addBleed, checkDanger, jets, splats, CAROTID, NAV, NAV_CAPS, drawNav, buildNavVolume, loadNavStation, navG, instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
+window.__sim = { TP, BOT, botAsk, botAnswer, botOpen, WZ, addBleed, checkDanger, jets, splats, CAROTID, NAV, NAV_CAPS, drawNav, buildNavVolume, loadNavStation, navG, instr, INSTR_MATS, HEAD, loadHead, headSchem, orLamp, placeAnatomy, renderer, scene, worldCam, vrRoom, table, VRSET, setBoth, clampFossa, smoothPose, patientG, towerG, updatePatient, STEREO, setStereo, renderEndoEye, traceStart, traceAdd, traceEnd, huAt, huStats, lmDist, TRACE, setFull, retypeLm, showPop, setFree, moveCur, sliceLPS, ANNOT, annotStart, annotPlace, annotExport, kerosOf, setLiteLook, doDrill, isCut: (x, y, z) => isCut(V(x, y, z)), FR, updateCtDrain, lmOf, addCut, loadCaseZip, buildCaseZip, refreshCases, CASES, latFreer, dissectLat, perf: () => perforation, perfCutCov, perfCoverage, placeTplFlaps, doStitch, getTpl: () => perfTpl, setGuide, ifacOn, rebuildRecess, dissect, grabFlapAt, releaseFlap, detFrac, placeFlap, enterStep, G, PROCS, startProc, fracCut, monoCut, GUIDES, makePerforation, elevateFlap, rotateFlap, setMono, incisions, flaps, runPrep, dbg: () => ({ tipHit: tipHit ? { k: keyOfHit(tipHit), d: tipHit.distance, p: anatomy.worldToLocal(tipHit.point.clone()).toArray().map(v=>+v.toFixed(1)) } : null, using, tool: state.tool, mouseIn, freer: !!freerGrab }), endoCam, bleeds, turbDisp, applyTurb, setToolX: v => setTool(v), setUsing: v => { using = v; }, CT, loadCT, addLandmark, setModel, startFly, flyToCenter, biteLocal:(x,y,z,r)=>{ const w=anatomy.localToWorld(V(x,y,z)); doBite(w, r||2.2); }, state, scope, goTo, TOUR, doBite, anatomy, setAngle, setTool, setSide, setXray, V, pick };
 </script>
 <script src="acceso.js?v=20261130"></script>
 <script src="pwa.js"></script>

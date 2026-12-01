@@ -204,6 +204,7 @@
   <div class="row"><button id="btnStereo" class="mk">3D en VR: encendido</button></div>
   <label class="chk"><input type="checkbox" id="chkBoth"> Ambas fosas en VR <span class="mut">(cruzar el tabique: septectomía, Draf III, esfenoidotomía bilateral)</span></label>
   <div class="ctl"><span>Tamaño VR</span><input type="range" id="vrScale" min="1" max="4" step="1" value="1"><b id="vrScaleV">real</b></div>
+  <label class="chk"><input type="checkbox" id="chkAuto" checked> Ampliar ×4 al entrar en la nariz <span class="mut">(vuelve a tamaño real al salir)</span></label>
   <div class="ctl"><span>Suavizado VR</span><input type="range" id="vrSmooth" min="0" max="1" step="0.05" value="0.6"><b id="vrSmoothV">60%</b></div>
   <div class="ctl"><span>Profundidad 3D</span><input type="range" id="stereoSep" min="0.4" max="3" step="0.1" value="1.4"><b id="stereoSepV">1.4 mm</b></div>
   <div class="help">
@@ -1766,13 +1767,13 @@ let jawClose = 0, drilling = false, lastDrill = 0, lastDrillP = new THREE.Vector
 const tipWorld = new THREE.Vector3(); let tipHit = null;
 
 /* ============================== VR: QUIRÓFANO ============================== */
-const rt = new THREE.WebGLRenderTarget(1024, 768, { type: THREE.HalfFloatType, samples: 4 });
+const rt = new THREE.WebGLRenderTarget(1280, 720, { type: THREE.HalfFloatType, samples: 4 });
 const monMat = new THREE.ShaderMaterial({
   uniforms: { map: { value: rt.texture }, bleed: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D map; uniform float bleed; varying vec2 vUv;
     void main(){
-      vec2 p = (vUv - 0.5) * vec2(1.3333, 1.0); float d = length(p);
+      vec2 p = (vUv - 0.5) * vec2(1.7778, 1.0); float d = length(p);
       vec3 c = texture2D(map, vUv).rgb;
       float m = 1.0 - smoothstep(0.47, 0.48, d);
       c *= m * (1.0 - 0.35 * smoothstep(0.3, 0.47, d));
@@ -1785,10 +1786,10 @@ const monMat = new THREE.ShaderMaterial({
     }`
 });
 const vrRoom = new THREE.Group(); scene.add(vrRoom);
-const monitor = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.75), monMat);
+const monitor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.675), monMat);
 monitor.position.set(0.05, 1.5, -1.05); vrRoom.add(monitor);
 /* ---- Endoscopio 3D: una imagen para cada ojo ---- */
-const rtR = new THREE.WebGLRenderTarget(1024, 768, { type: THREE.HalfFloatType, samples: 4 });
+const rtR = new THREE.WebGLRenderTarget(1280, 720, { type: THREE.HalfFloatType, samples: 4 });
 const monMatR = monMat.clone(); monMatR.uniforms.map.value = rtR.texture; monMatR.uniforms.bleed = monMat.uniforms.bleed;
 const monitorR = new THREE.Mesh(monitor.geometry, monMatR); monitorR.position.copy(monitor.position); vrRoom.add(monitorR);
 const STEREO = { on: true, sep: 1.4, conv: 16 };   // separación de las dos cámaras y distancia de convergencia, en mm
@@ -1814,7 +1815,7 @@ function renderEndoEye(target, side) {   // side: -1 ojo izquierdo, +1 derecho, 
   renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, endoCam);
   if (side) { endoCam.position.copy(pos0); endoCam.updateMatrixWorld(true); endoCam.updateProjectionMatrix(); }
 }
-const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.81, 0.03), new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.6 }));
+const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.735, 0.03), new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.6 }));
 bezel.position.set(0.05, 1.5, -1.07); vrRoom.add(bezel);
 const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 220;
 const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
@@ -1844,32 +1845,50 @@ const towerG = new THREE.Group(); towerG.position.set(-1.25, 0, -1.25); towerG.r
   for (const [x, z] of [[-0.32, 0.2], [0.32, 0.2], [-0.32, -0.3], [0.32, -0.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14).rotateZ(Math.PI / 2), dark); w.position.set(x, 0.045, z); towerG.add(w); }
   box(0.1, 1.15, 0.1, 0, 0.65, -0.28, grey);                                       // columna
   box(0.66, 0.03, 0.5, 0, 1.6 - 0.47, -0.08, grey);                                     // estante superior
-  const units = [['Cámara 3D', 0x1d2a3a, 0x4fd1a5], ['Fuente de luz', 0x2a2a2a, 0xfff2b0], ['Shaver / fresa', 0x262c33, 0x6ab7ff], ['Electrobisturí', 0x2e2a22, 0xffb36b], ['Aspiración', 0x22302a, 0x9fffd0]];
-  units.forEach(([n, c, led], i) => {
-    const y = 0.22 + i * 0.2; box(0.62, 0.2, 0.46, 0, y, -0.06, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.2 }));
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: led })); l.position.set(0.24, y + 0.04, 0.175); towerG.add(l);
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const g = cv.getContext('2d'); g.fillStyle = '#cfd8e0'; g.font = 'bold 28px system-ui'; g.fillText(n, 8, 34);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.056), new THREE.MeshBasicMaterial({ map: t, transparent: true })); lb.position.set(-0.12, y + 0.02, 0.172); towerG.add(lb);
-  });
 }
 /* ---- v29 · Estación de navegación (VR): axial, coronal y sagital con la cruz en la punta del instrumento ----
    Fantomas: TC sintética armada con las propias mallas de la maqueta (paredes = hueso, aire rellenado desde la fosa y
    los senos, órbita con grasa, globo, músculos, vasos y nervios), vóxel de 1 mm. TC real / Fantoma 7: los cortes del volumen cargado.
    Cuarto cuadrante: estructura de riesgo más cercana a la punta y su distancia, como en un navegador. */
+/* ---- Panel de instrumentos (equipos): carro a la izquierda del cirujano, cerca de la cabeza del paciente ---- */
+const instrG = new THREE.Group(); instrG.position.set(-0.8, 0, -0.55); instrG.rotation.y = 0.94; vrRoom.add(instrG);   // de cara al cirujano
+{
+  const mk = (c, r = 0.5, m = 0.2) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const dark = mk(0x2b2f36, 0.55, 0.3), grey = mk(0x9aa1aa, 0.45, 0.5), face = mk(0x15181d, 0.6, 0.1), knob = mk(0x111316, 0.4, 0.4);
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); instrG.add(o); return o; };
+  const W = 0.72, D = 0.5;
+  add(new THREE.BoxGeometry(W, 0.08, D + 0.06), dark, 0, 0.1, 0);                                   // base del carro
+  for (const [x, z] of [[-0.3, 0.2], [0.3, 0.2], [-0.3, -0.2], [0.3, -0.2]]) add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14).rotateZ(Math.PI / 2), dark, x, 0.05, z);   // ruedas
+  add(new THREE.BoxGeometry(0.16, 1.1, 0.16), grey, 0, 0.67, -0.2);                                 // columna
+  add(new THREE.BoxGeometry(W + 0.04, 0.04, D + 0.06), grey, 0, 1.26, 0);                           // estante superior
+  add(new THREE.BoxGeometry(0.03, 1.1, D), grey, -W / 2 - 0.01, 0.67, 0);                           // laterales con volumen
+  add(new THREE.BoxGeometry(0.03, 1.1, D), grey, W / 2 + 0.01, 0.67, 0);
+  const units = [['Cámara 3D', 0x1d2a3a, 0x4fd1a5], ['Fuente de luz', 0x2a2a2a, 0xfff2b0], ['Shaver / fresa', 0x262c33, 0x6ab7ff], ['Electrobisturí', 0x2e2a22, 0xffb36b], ['Aspiración', 0x22302a, 0x9fffd0]];
+  units.forEach(([n, c, led], i) => {
+    const y = 0.3 + i * 0.19;
+    add(new THREE.BoxGeometry(W - 0.06, 0.17, D - 0.04), mk(c, 0.5, 0.2), 0, y, 0);                // cuerpo del equipo
+    add(new THREE.BoxGeometry(W - 0.04, 0.165, 0.03), face, 0, y, 0.245);                           // frente
+    const l = add(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: led }), 0.27, y + 0.04, 0.262);
+    add(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 14).rotateX(Math.PI / 2), knob, 0.16, y, 0.275);   // perilla
+    add(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 14).rotateX(Math.PI / 2), knob, 0.1, y, 0.275);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const g = cv.getContext('2d'); g.fillStyle = '#cfd8e0'; g.font = 'bold 28px system-ui'; g.fillText(n, 8, 34);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    add(new THREE.PlaneGeometry(0.3, 0.056), new THREE.MeshBasicMaterial({ map: t, transparent: true }), -0.1, y, 0.262);   // rótulo
+  });
+}
 const NAV = { cv: document.createElement('canvas'), vol: null, last: 0, key: '', obj: null, screen: null, off: {} };
-NAV.cv.width = 1024; NAV.cv.height = 768;   // 4:3, como el monitor de endoscopía
+NAV.cv.width = 1024; NAV.cv.height = 576;   // 16:9, como el monitor de endoscopía
 NAV.tex = new THREE.CanvasTexture(NAV.cv); NAV.tex.colorSpace = THREE.SRGBColorSpace; NAV.tex.anisotropy = 4;
 const navG = new THREE.Group(); navG.position.set(-1.12, 0, -0.05); navG.rotation.y = 0.1; towerG.add(navG);   // carro de navegación al lado de la torre
 // pantalla de navegación pegada al monitor de endoscopía, del mismo tamaño y a la misma altura
 const navMon = new THREE.Mesh(monitor.geometry, new THREE.MeshBasicMaterial({ map: NAV.tex, toneMapped: false }));
 {
-  const k = monitor.scale.x, dx = 1.06 * k + 0.012;   // ancho del marco + 1 cm
+  const k = monitor.scale.x, dx = 1.26 * k + 0.02;   // ancho del marco + 1 cm
   navMon.scale.setScalar(k); navMon.position.set(dx, 1.62, 0); navMon.rotation.x = 0.04; towerG.add(navMon);
   const bz = bezel.clone(); bz.position.set(dx, 1.62, -0.025); bz.rotation.x = 0.04; towerG.add(bz);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(dx + 0.5, 0.07, 0.05), new THREE.MeshStandardMaterial({ color: 0x9aa1aa, roughness: 0.45, metalness: 0.5 })); bar.position.set(dx / 2, 1.62, -0.075); towerG.add(bar);   // soporte común de las dos pantallas
   const lab = cvTex(512, 64, (g, w, h) => { g.fillStyle = '#0d1b22'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fe8ff'; g.font = 'bold 30px system-ui'; g.fillText('NAVEGACIÓN · TC', 18, 42); }, true);
-  const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.0625), new THREE.MeshBasicMaterial({ map: lab, toneMapped: false })); lb.position.set(dx, 1.62 + 0.75 * k / 2 + 0.07, 0.02); towerG.add(lb);
+  const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.0625), new THREE.MeshBasicMaterial({ map: lab, toneMapped: false })); lb.position.set(dx, 1.62 + 0.675 * k / 2 + 0.07, 0.02); towerG.add(lb);
 }
 {
   // carro y monitor provisorios (se reemplazan por el modelo de Meshy cuando carga)
@@ -2204,12 +2223,12 @@ function updatePatient() {
   if (!HEAD.obj) loadHead();
 }
 /* ---- Ajustes VR: suavizado, fosas ---- */
-const VRSET = { smooth: 0.6, both: false, scale: 1 };
+const VRSET = { smooth: 0.6, both: false, scale: 1, auto: true };
 try { const v = localStorage.getItem('cens_vrset'); if (v) Object.assign(VRSET, JSON.parse(v)); } catch (e) { }
 function saveVRSet() { try { localStorage.setItem('cens_vrset', JSON.stringify(VRSET)); } catch (e) { } }
 function smoothPose(c, p, q, dt) {   // filtro "one euro": quieto = muy filtrado (sin temblor), rápido = responde
   const u = c.userData; if (!u.fp || dt <= 0 || dt > 0.2) { u.fp = p.clone(); u.fq = q.clone(); return; }
-  const k = VRSET.smooth; if (k <= 0) { u.fp.copy(p); u.fq.copy(q); return; }
+  const k = Math.min(1, VRSET.smooth + (state.S > 0.0015 ? 0.2 : 0)); if (k <= 0) { u.fp.copy(p); u.fq.copy(q); return; }
   const minC = THREE.MathUtils.lerp(9, 0.6, k), alpha = fc => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
   const v = p.distanceTo(u.fp) / dt, w = u.fq.angleTo(q) / dt;
   u.fp.lerp(p, alpha(minC + 18 * v)); u.fq.slerp(q, alpha(minC + 1.2 * w));
@@ -2493,7 +2512,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   if (window.censAccesoVR) window.censAccesoVR();
   setLiteLook(true);
   state.vr = true; state.S = vrS(); state.scopeExt = 0; state.instrExt = 0; placeAnatomy(); vrRoom.visible = true; hemi.visible = true; orLamp.visible = true; amb.visible = false;
-  shaft.scale.z = 0.12 / state.S - 4.5; endoCam.aspect = 4 / 3; endoCam.updateProjectionMatrix();
+  shaft.scale.z = 0.12 / state.S - 4.5; endoCam.aspect = 16 / 9; endoCam.updateProjectionMatrix();
   document.body.classList.add('invr'); hudKey = ''; TP.show(true);
 });
 renderer.xr.addEventListener('sessionend', () => { patientG.visible = false; TP.show(false);
@@ -2922,6 +2941,19 @@ function vrAdvance(dir, step) {   // en VR la óptica se desliza sobre su eje (l
   const e0 = state.scopeExt || 0; state.scopeExt = THREE.MathUtils.clamp(e0 + step, -0.1, 0.42);
   scope.pos.addScaledVector(dir, state.scopeExt - e0);
 }
+function vrRescale(newS) {   // cambia la escala de la anatomía sin mover la punta de la óptica (se agranda alrededor de la punta)
+  const tipL = anatomy.worldToLocal(scope.pos.clone());
+  state.S = newS; placeAnatomy();
+  const w = anatomy.localToWorld(tipL.clone()); anatomy.position.add(scope.pos.clone().sub(w)); anatomy.updateMatrixWorld(true);
+}
+function vrAutoScale() {   // al entrar en la nariz pasa a ×4 (mejor precisión); al salir vuelve a la escala elegida
+  if (!state.vr || !VRSET.auto || !scope || !scope.pos) return;
+  const sd = state.side, ct = state.model === 'ct';
+  const L = anatomy.worldToLocal(scope.pos.clone()), en = ct ? (CT.entry[sd] || V(0, 0, 0)) : V(6, 14, 2);
+  const d = L.distanceTo(en), rest = vrS(), nose = 0.004;   // distancias en mm de anatomía
+  if (d < 40 && Math.abs(state.S - nose) > 1e-6) vrRescale(nose);
+  else if (d > 75 && Math.abs(state.S - rest) > 1e-6) vrRescale(rest);
+}
 function updateVR(dt) {
   for (const c of ctrls) {
     const hand = c.userData.hand; if (!hand) continue;
@@ -2963,6 +2995,7 @@ function updateVR(dt) {
       if (edge(c, 1)) { setStereo(!STEREO.on); haptic(0.4, 40); }   // grip derecho = 3D encendido/apagado
     }
   }
+  vrAutoScale();
   if (state.vrFly) {
     const Tw = anatomy.localToWorld(state.vrFly.clone());
     const d = Tw.sub(scope.pos), dist = d.length(), STOP = 4 * state.S;
@@ -6080,6 +6113,7 @@ setStereo(STEREO.on);
 $('#chkBoth').checked = VRSET.both; $('#chkBoth').onchange = e => setBoth(e.target.checked);
 { const lbl = v => v <= 1 ? 'real' : v + '× maqueta'; $('#vrScale').value = VRSET.scale || 1; $('#vrScaleV').textContent = lbl(VRSET.scale || 1);
   $('#vrScale').oninput = e => { VRSET.scale = +e.target.value; $('#vrScaleV').textContent = lbl(VRSET.scale); saveVRSet(); TP.place(); }; }
+$('#chkAuto').checked = VRSET.auto !== false; $('#chkAuto').onchange = e => { VRSET.auto = e.target.checked; saveVRSet(); };
 $('#vrSmooth').value = VRSET.smooth; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%';
 $('#vrSmooth').oninput = e => { VRSET.smooth = +e.target.value; $('#vrSmoothV').textContent = Math.round(VRSET.smooth * 100) + '%'; saveVRSet(); };
 

@@ -147,7 +147,7 @@
   <div class="grp"><label>Fosa nasal</label>
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
-    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ct">TC del paciente</button></div>
+    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ct">TC del paciente</button></div>
     <div id="ctBox" style="display:none">
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -267,6 +267,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { F8_SEPT, strutShift, septChecklist, makeF8Proc } from './fantomas/fantoma8-septum-L.js';
+// >>> receso-frontal v2 (agente receso-frontal): módulos del receso frontal y del fantoma 10
+import { RF } from './fantomas/receso-frontal.js';
+import { F10 } from './fantomas/fantoma10-mucocele-frontal.js';
+// <<< receso-frontal v2
 
 /* ============================== BASE ============================== */
 const $ = s => document.querySelector(s);
@@ -860,10 +864,9 @@ const PH8 = new URLSearchParams(location.search).get('fantoma') === '8';   // se
 const SEPT_ON = PH5 || PH8;   // septum con desviación, espolón(es) y colgajos mucopericóndricos
 const PH9 = new URLSearchParams(location.search).get('fantoma') === '9';   // variantes de la vía de drenaje (concha bullosa, Haller, Onodi) sobre la base Human Atlas
 const DIF = new URLSearchParams(location.search).get('dif') === 'basico' ? { name: 'básico', keep: 0.5, bleed: 0.5 } : { name: 'intermedio', keep: 1, bleed: 1 };   // dificultad de la poliposis (fantoma 6): cuántos pólipos y cuánto sangran
-const HAB = PH4 || PH6 || PH9;   // fantomas con la órbita y la base de cráneo de Z-Anatomy
-// Contraste hueso/mucosa en los fantomas de senos (6 y 9): el hueso más claro y marfil, la mucosa algo menos saturada, así los bordes óseos se leen en la cámara
+const HAB = PH4 || PH6 || PH9;// Contraste hueso/mucosa en los fantomas de senos (6 y 9): el hueso más claro y marfil, la mucosa algo menos saturada, así los bordes óseos se leen en la cámara
 if (PH6 || PH9) { M.bone.color.set('#efdcc6'); M.lamina.color.set('#f2e0ca'); M.boneN.color.set('#ead3bc'); M.muc.color.set('#c97068'); M.mucC.color.set('#c97068'); }
-   // fantomas con la órbita y la base de cráneo de Z-Anatomy
+const PH10 = new URLSearchParams(location.search).get('fantoma') === '10';   // fantoma 10 (mucocele frontal, fantomas/fantoma10-mucocele-frontal.js)
 const HA = HAB ? {"GLOBE_C":[35.66,40.42,-25.14],"GLOBE_R":12.69,"MRECT":[[20.9,35.37,-73.71],[20.9,34.38,-70.32],[20.9,33.43,-66.53],[21.94,41.64,-49.14],[22.64,43.13,-39.9],[22.38,42.23,-33.55],[22.25,41.09,-29.62],[22.7,38.92,-25.42],[25.46,35.84,-20.76],[26.85,36.78,-18.41]],"IRECT":[[20.9,33.49,-75.89],[21.95,31.43,-72.7],[21.87,27.1,-66.9],[23.17,29.27,-57.68],[25.55,33.76,-43.11],[26.81,32.01,-38.79],[29.45,29.13,-32.41],[32.82,27.9,-27.58],[36.85,27.95,-23.45],[39.72,30.52,-19.86]],"SRECT":[[21.37,38.63,-74.14],[25.18,37.42,-69.51],[27.42,36.93,-66.48],[28.79,41.4,-58.31],[32.85,50.6,-43.71],[35.31,51.52,-35.3],[36.29,52.04,-33.79],[38.63,52.56,-26.93],[39.86,50.94,-22.03],[39.64,48.36,-18.35]],"LRECT":[[23.08,37.24,-75.23],[25.83,36.41,-71.7],[29.59,35.77,-68.17],[35.54,42.29,-51.66],[39.46,46.54,-42.75],[41.76,45.47,-38.42],[46.27,44.35,-33.82],[47.71,43.16,-30.05],[47.68,41.07,-24.29],[46.13,38.67,-21.01]],"SOBL":[[20.0,35.92,-72.67],[20.0,36.48,-67.16],[20.0,50.92,-44.11],[20.44,52.16,-33.6],[21.44,54.63,-23.63],[21.07,55.27,-14.88],[27.09,53.14,-21.3],[32.33,52.36,-26.42],[39.1,50.74,-31.53],[42.32,45.79,-35.87]],"OPTORB":[[34.83,43.01,-30.33],[33.83,43.26,-36.02],[32.29,44.02,-42.01],[30.38,42.66,-47.75],[28.72,38.85,-53.94],[26.79,35.23,-62.33],[23.88,34.74,-68.12]],"OPTIC":[[23.88,34.74,-68.12],[18.36,38.07,-74.96],[13.21,41.32,-82.1],[6.59,44.24,-88.0]],"CAROTID":[[28.82,5.15,-108.7],[27.37,9.97,-106.47],[24.74,12.72,-102.39],[22.57,14.52,-97.48],[20.8,16.3,-92.39],[19.21,18.64,-87.52],[18.38,22.95,-84.07],[18.74,28.45,-82.94],[17.83,33.94,-83.17],[15.37,38.63,-85.03]],"BASILAR":[[0.0,15.39,-109.93],[0.0,25.43,-102.89],[0.0,37.2,-99.4]]} : null;
 /* Fantoma 5: desviación septal en C hacia la fosa derecha + espolón en la unión condrovomeriana (cresta posteroinferior oblicua)
    Coordenadas de diseño: x lateral de la fosa derecha. SEPT.k (desviación) y SEPT.spur (espolón) bajan a 0 cuando se corrigen. */
@@ -1169,6 +1172,10 @@ function buildAnatomy() {
   for (const [pts, r] of [[N3, 0.9], [N4, 0.5], [N5_1, 1.0], [N6, 0.7], [V2N, 1.2], [V3N, 1.3], [VIDN, 0.8]]) overlay(tube(pts, r), 0xffe680); overlay(tube(NLD, 1.6), 0x60c0ff);
   overlay(quad([18.5, 25, -18], [18.5, 25, -66], [18.5, 46, -18], 0), 0xffd040, 0.12);
   overlay(quad([0, yr(-24), -24], [18.5, yr(-24), -24], [0, yr(-66), -66], 0), 0x8090ff, 0.12);
+  // >>> receso-frontal v2 (agente receso-frontal): visual del receso y fantoma 10
+  RF.buildVisual({ add, mat, ellipsoid, tube, sheet, meshes, yr });
+  F10.build({ add, mat, ellipsoid, sheet, yr, M, INFO });
+  // <<< receso-frontal v2
 }
 const FRV = { unc: 'lp', bl: 'sb' };   // variantes: inserción superior de la unciforme y lamela bullar
 function sheet(f, nu = 14, nv = 10) {   // superficie paramétrica f(u,v) → [x,y,z]
@@ -1476,7 +1483,7 @@ const ANCHORS = [
   ['ppf', [25.8, 14, -60]], ['itf', [44, 20, -70]], ['lpt', [35, 26, -64.1]], ['mpt', [28.5, 12, -69.1]], ['v3', [31.4, 26, -79.7]], ['fovale', [30, 37.7, -84]],
   ['ptplate', [26.1, 20, -75]], ['maxpost', [24, 16, -53.9]], ['sphlat', [18.4, 24, -84]], ['sphfloor', [8, 19.1, -80]], ['latpost', [16.9, 18, -56]], ['nld', [16.7, 3.4, -16]], ['dcrmuc', [16.9, 27, -7]], ['lacbone', [17.4, 28, -9.5]], ['fpmax', [17.5, 28, -4]], ['sac', [17.9, 28, -8]], ['nlduct', [18.3, 12, -9.5]], ['canal', [21.3, 31, -8]],
   ['mrect', [21.4, 36.4, -36]], ['irect', [26.4, 29.6, -34]], ['srect', [27.5, 46.4, -34]], ['sobl', [21.9, 44.6, -34]], ['opticorb', [24.9, 39.9, -46]], ['globe', [21.2, 38.5, 1]],
-  ['torus', [13, 10, -84]], ['np', [4, 9, -78]], ['septsph', [6, 30, -73]]
+  ['torus', [13, 10, -84]], ['np', [4, 9, -78]], ['septsph', [6, 30, -73]], ...(typeof F10 !== 'undefined' ? F10.anchors : [])   // >>> receso-frontal v2: anclas del fantoma 10
 ].map(([k, p]) => ({ key: k, p: V(...p), el: null }));
 if (HAB) { const A = { optic: [16.2, 38.1, -75], ica_pc: [16.5, 18.6, -87.5], ica_ps: [16, 28.5, -83], ica_pcl: [15, 34, -83.2], ocr: [16.7, 36, -78.5], basilar: [0, 25.4, -102.9],
   mrect: [20.4, 42.2, -33.6], irect: [26.8, 30, -38.8], srect: [35.3, 49.6, -35.3], sobl: [19.4, 52.2, -33.6], opticorb: [28.3, 42.7, -47.8], globe: [23.2, 40.4, -25.1] };
@@ -1517,9 +1524,9 @@ const DANGERS = [
     msg: 'Tabla anterior / pico nasal: límite anterior del Draf III; más adelante están los tejidos blandos y la piel.' },
   { id: 'lamina', test: (p, r) => p.x + r * 0.5 > 18.5 && p.y > 25 && p.y < 47 && p.z < -18 && p.z > -66,
     msg: 'Lámina papirácea perforada: grasa orbitaria expuesta. Riesgo de hematoma orbitario y lesión del recto medial.' },
-  { id: 'cribr', test: (p, r) => p.z < -24 && p.z > -66 && p.x <= 4.5 && p.y + r * 0.5 > yr(p.z) - 0.3,
+  { id: 'cribr', test: (p, r) => p.z < -24 && p.z > -66 && p.x <= F10.geo.lamX && p.y + r * 0.5 > yr(p.z) - F10.geo.drop - 0.3,
     msg: 'Lesión de lámina cribosa / lamela lateral: fístula de LCR.', bad: 2 },
-  { id: 'roof', test: (p, r) => p.z < -24 && p.z > -66 && p.x > 4.5 && p.x < 19 && p.y + r * 0.5 > yr(p.z),
+  { id: 'roof', test: (p, r) => p.z < -24 && p.z > -66 && p.x > F10.geo.lamX && p.x < 19 && p.y + r * 0.5 > yr(p.z),
     msg: 'Lesión de la base de cráneo (fóvea etmoidal): fístula de LCR.', bad: 2 },
   { id: 'aea', test: (p, r) => distPoly(p, AEA) < 0.9 + r * 0.6, msg: 'Sección de la arteria etmoidal anterior: sangrado, riesgo de retracción intraorbitaria y hematoma.', art: AEA, name: 'A. etmoidal anterior', rate: 2.6, max: 16 },
   { id: 'pea', test: (p, r) => distPoly(p, PEA) < 0.75 + r * 0.6, msg: 'Lesión de la arteria etmoidal posterior: sangrado.', art: PEA, name: 'A. etmoidal posterior', rate: 2.0, max: 14 },
@@ -1545,6 +1552,7 @@ function checkDanger(lp, r) {
       jet = { k: d.jet, dir: dir.lengthSq() > 1e-4 ? dir : null, o: lp.clone() }; } addBleed(d.id + sx, d.name, q, d.rate, d.max, jet, d.hard); } if (d.ven) addBleed(d.id + sx, d.name, lp.clone(), d.rate, d.max); }
 }
 function reportDanger(d) {
+  RF.onDanger(d);   // >>> receso-frontal v2: registra la lesión para el checklist final
   const now = performance.now();
   if (lastDanger[d.id] && now - lastDanger[d.id] < 3000) { lastDanger[d.id] = now; return; }
   lastDanger[d.id] = now;
@@ -2681,6 +2689,7 @@ const DRILL = { r: 1.5, back: 1.1, inc: 55 };   // fresa: penetra ~0,4 mm por pa
 function doDrill(worldP, dirWorld) {
   const lp = anatomy.worldToLocal(worldP.clone());
   if (herniaBite(lp)) return;
+  if (RF.onDrill(lp)) return;   // >>> receso-frontal v2: límite de fresado en la fóvea (sólo procedimientos del módulo)
   SND.drillHit = performance.now();
   let c = lp;
   if (dirWorld) { const ld = anatomy.worldToLocal(worldP.clone().add(dirWorld)).sub(lp).normalize(); c = lp.clone().addScaledVector(ld, -DRILL.back); }
@@ -3919,12 +3928,12 @@ function setModel(m) {
   resetCuts(); setXray(state.xray); placeAnatomy(); lookKey = '__';
   if (m === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 }
-function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; if (id === 'model' && v === 'generic' && PH10) v = 'ph10'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#model button').forEach(b => b.onclick = () => {
   if (b.dataset.v === 'ph1') { location.href = 'basico.html'; return; }
   if (b.dataset.v === 'ct') { $('#ctBox').style.display = 'block'; if (CT.mesh) setModel('ct'); else segOn('model', 'ct'); }
   else if (b.dataset.v === 'ph7' && PH7) { if (CT.mesh) setModel('ct'); }
-  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
+  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
   else setModel('generic');
 });
 $('#btnFolder').onclick = () => $('#inFolder').click();
@@ -5581,8 +5590,12 @@ Object.assign(PROCS, {
   perf_rod: { name: 'Perforación grande anterior · racket-on-donut (Alobid)', guide: 'perf', after: () => makePerforation('antL'), steps: perfSteps('rod'), finish: perfFinish },
   perf_plnw: { name: 'Perforación grande · colgajo de pared lateral (Alobid)', guide: 'perf', after: () => makePerforation('largeL'), steps: perfSteps('plnw'), finish: perfFinish }
 });
-$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6) || (v.only === 'ph8' && PH8)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
-if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH8) $('#procSel').value = 'septo8'; if (PH6) $('#procSel').value = 'poli';
+// >>> receso-frontal v2: procedimientos del receso frontal y del fantoma 10 (módulos en fantomas/)
+RF.init({ yr, WZi, toast, fracCut, box, TOUR, getLook: () => lookKey });
+Object.assign(PROCS, RF.procs({ box, TOUR }), F10.procs({ box, TOUR }));
+// <<< receso-frontal v2
+$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6) || (v.only === 'ph8' && PH8) || (v.only === 'ph10' && PH10)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH8) $('#procSel').value = 'septo8'; if (PH6) $('#procSel').value = 'poli'; if (PH10) $('#procSel').value = 'muco10';
 const G = { on: false, proc: null, i: 0, t0: 0, hold: 0, wait: 0, done: false, chk: 0 };
 // anillo naranja que señala la estructura objetivo
 const hl = new THREE.Group(); anatomy.add(hl);
@@ -5621,6 +5634,7 @@ function startProc(id) {
   if (state.model !== 'generic') setModel('generic');
   resetCuts(); setXray(false);
   G.on = true; G.proc = PROCS[id]; G.i = 0; G.t0 = performance.now(); G.done = false;
+  RF.onStart(G.proc);   // >>> receso-frontal v2
   if (['draf3', 'sphenbil', 'sella', 'septo'].includes(id) && !VRSET.both) { setBoth(true, true); toast('Cirugía por ambas fosas: en VR se habilitó cruzar el tabique.'); }
   if (G.proc.prep) runPrep(G.proc.prep);
   setGuide(G.proc.guide || 'none');
@@ -5638,6 +5652,7 @@ function stepDone(st, dt) {
   return c.fn();
 }
 function updateGuided(dt) {
+  RF.monitor(dt, G);   // >>> receso-frontal v2: alertas de orden del receso frontal
   hl.visible = G.on && !G.done && !!G.hlp && state.model === 'generic';
   if (hl.visible) {
     hl.position.copy(G.hlp);
@@ -6163,6 +6178,7 @@ if (PH8) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH5) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Septum desviado'; setTimeout(() => toast('Septum desviado: desviación en C hacia la fosa derecha y espolón condrovomeriano que toca el cornete inferior. Septoplastia: incisión con bisturí, colgajos mucopericóndricos con Freer de ambos lados, separar, resecar espolón y cartílago desviado, reposicionar. Seguila en Cirugía guiada.', 10000), 800); }
 if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Poliposis nasosinusal'; setTimeout(() => toast('Poliposis nasosinusal: pólipos en el meato medio, el receso frontal, el etmoides anterior y posterior, la hendidura olfatoria y el receso esfenoetmoidal. Usá el shaver (sólo tejido blando), la pinza cortante o la de agarre. Base: Fantoma Human Atlas.', 10000), 800); }
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
+if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH7) { $('h1').textContent = 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); setTimeout(f7Load, 300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----

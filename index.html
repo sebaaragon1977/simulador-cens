@@ -147,7 +147,7 @@
   <div class="grp"><label>Fosa nasal</label>
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
-    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ph11" title="Mucocele esfenoidal con dehiscencia del canal óptico: drenaje sin fresar sobre el nervio">Fantoma 11 · Mucocele</button><button data-v="ct">TC del paciente</button></div>
+    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ph11" title="Mucocele esfenoidal con dehiscencia del canal óptico: drenaje sin fresar sobre el nervio">Fantoma 11 · Mucocele</button><button data-v="ph12" title="Papiloma invertido de la pared lateral del meato medio, con extensión leve al seno maxilar: extirpación en bloque con su origen">Fantoma 12 · papiloma</button><button data-v="ct">TC del paciente</button></div>
     <div id="ctBox" style="display:none">
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -273,6 +273,8 @@ import { F10 } from './fantomas/fantoma10-mucocele-frontal.js';
 // <<< receso-frontal v2
 /* Fantoma 11 (mucocele esfenoidal) y procedimientos del esfenoides: módulo propio, ver fantomas/fantoma11-esfenoides.js */
 import { INFO11, coverKeep11, buildSphenoid11, dangers11, anchors11, procs11 } from './fantomas/fantoma11-esfenoides.js';
+import { applyTumorLook } from './fantomas/tumor-visual.js';
+import { buildPapiloma, papExtras } from './fantomas/fantoma12-papiloma.js';
 
 /* ============================== BASE ============================== */
 const $ = s => document.querySelector(s);
@@ -879,6 +881,7 @@ const HAB = PH4 || PH6 || PH9 || PH11;
 // Contraste hueso/mucosa en los fantomas de senos (6 y 9): el hueso más claro y marfil, la mucosa algo menos saturada, así los bordes óseos se leen en la cámara
 if (PH6 || PH9) { M.bone.color.set('#efdcc6'); M.lamina.color.set('#f2e0ca'); M.boneN.color.set('#ead3bc'); M.muc.color.set('#c97068'); M.mucC.color.set('#c97068'); }
 const PH10 = new URLSearchParams(location.search).get('fantoma') === '10';   // fantoma 10 (mucocele frontal, fantomas/fantoma10-mucocele-frontal.js)
+const PH12 = new URLSearchParams(location.search).get('fantoma') === '12';  // papiloma invertido (módulo fantomas/fantoma12-papiloma.js)
 const HA = HAB ? {"GLOBE_C":[35.66,40.42,-25.14],"GLOBE_R":12.69,"MRECT":[[20.9,35.37,-73.71],[20.9,34.38,-70.32],[20.9,33.43,-66.53],[21.94,41.64,-49.14],[22.64,43.13,-39.9],[22.38,42.23,-33.55],[22.25,41.09,-29.62],[22.7,38.92,-25.42],[25.46,35.84,-20.76],[26.85,36.78,-18.41]],"IRECT":[[20.9,33.49,-75.89],[21.95,31.43,-72.7],[21.87,27.1,-66.9],[23.17,29.27,-57.68],[25.55,33.76,-43.11],[26.81,32.01,-38.79],[29.45,29.13,-32.41],[32.82,27.9,-27.58],[36.85,27.95,-23.45],[39.72,30.52,-19.86]],"SRECT":[[21.37,38.63,-74.14],[25.18,37.42,-69.51],[27.42,36.93,-66.48],[28.79,41.4,-58.31],[32.85,50.6,-43.71],[35.31,51.52,-35.3],[36.29,52.04,-33.79],[38.63,52.56,-26.93],[39.86,50.94,-22.03],[39.64,48.36,-18.35]],"LRECT":[[23.08,37.24,-75.23],[25.83,36.41,-71.7],[29.59,35.77,-68.17],[35.54,42.29,-51.66],[39.46,46.54,-42.75],[41.76,45.47,-38.42],[46.27,44.35,-33.82],[47.71,43.16,-30.05],[47.68,41.07,-24.29],[46.13,38.67,-21.01]],"SOBL":[[20.0,35.92,-72.67],[20.0,36.48,-67.16],[20.0,50.92,-44.11],[20.44,52.16,-33.6],[21.44,54.63,-23.63],[21.07,55.27,-14.88],[27.09,53.14,-21.3],[32.33,52.36,-26.42],[39.1,50.74,-31.53],[42.32,45.79,-35.87]],"OPTORB":[[34.83,43.01,-30.33],[33.83,43.26,-36.02],[32.29,44.02,-42.01],[30.38,42.66,-47.75],[28.72,38.85,-53.94],[26.79,35.23,-62.33],[23.88,34.74,-68.12]],"OPTIC":[[23.88,34.74,-68.12],[18.36,38.07,-74.96],[13.21,41.32,-82.1],[6.59,44.24,-88.0]],"CAROTID":[[28.82,5.15,-108.7],[27.37,9.97,-106.47],[24.74,12.72,-102.39],[22.57,14.52,-97.48],[20.8,16.3,-92.39],[19.21,18.64,-87.52],[18.38,22.95,-84.07],[18.74,28.45,-82.94],[17.83,33.94,-83.17],[15.37,38.63,-85.03]],"BASILAR":[[0.0,15.39,-109.93],[0.0,25.43,-102.89],[0.0,37.2,-99.4]]} : null;
 /* Fantoma 5: desviación septal en C hacia la fosa derecha + espolón en la unión condrovomeriana (cresta posteroinferior oblicua)
    Coordenadas de diseño: x lateral de la fosa derecha. SEPT.k (desviación) y SEPT.spur (espolón) bajan a 0 cuando se corrigen. */
@@ -920,7 +923,7 @@ function septSolidX(y, z, sx) {
   const l = spurX(y, z, -1); return l < -1e8 ? skelX(y, z) : Math.min(skelX(y, z), l);
 }
 let QRES = 2.2;   // resolución de quad() (el septum del fantoma 5 necesita malla fina para el espolón)
-const JNA = { imaOK: false, imaT: 0,
+const JNA = { imaOK: false, imaT: 0, early: false,   // early: hubo sangrado del tumor antes de controlar la maxilar interna
   lobes: [ { c: [8.2, 17.5, -59], r: [5.6, 5.8, 9.5] },      // componente nasal: fosa posterior y rinofaringe
            { c: [15.6, 20.2, -61], r: [3.0, 2.6, 2.6] },     // cuello en el foramen esfenopalatino (origen)
            { c: [21.2, 20.0, -60], r: [4.4, 6.5, 5.6] },     // componente pterigopalatino (ensancha la fosa)
@@ -1147,6 +1150,8 @@ function buildAnatomy() {
   openBox([17.2, 26], [12, 32], [-66, -54.3], ['z1', 'x1', 'z0', 'x0'], M.fatC, 'ppf');   // sin cara medial: no se transparenta por la pared lateral
   if (PH3) {
     JNA.lobes.forEach((L, i) => add(ellipsoid(L.c, L.r, 48), M.jnaC, 'jna', { noMirror: true, map: i === 0 || i === 2 ? { t: 'e', c: L.c, r: L.r, col: '#c0507a', n: 'AJ' } : undefined }));
+    applyTumorLook(M.jnaC, 'jna');   // superficie húmeda y vascularizada (fantomas/tumor-visual.js)
+    add(tube(JNA_ART, 0.6, 40), M.artery, 'jnafeed');   // rama nutricia: del foramen esfenopalatino a la maxilar interna
     // basiesfenoides engrosado bajo el piso del esfenoides (techo de la rinofaringe): se fresa para resecar la invasión
     add(quad([2, 15, -66.2], [15, 15, -66.2], [2, 19, -66.2], 0.15), M.bone, 'basisph', { noMirror: true });
     add(quad([2, 15, -66.2], [15, 15, -66.2], [2, 15, -80], 0.2), M.bone, 'basisph', { noMirror: true });
@@ -1178,6 +1183,7 @@ function buildAnatomy() {
   add(quad([17, 0, -80], [17, 0, -96], [17, 18.5, -80]), M.muc, 'np');
   add(ellipsoid([15.5, 10, -84], [2.5, 4, 3.5]), M.muc, 'torus');
 
+  if (PH12) buildPapiloma({ add, mat, M });   // Fantoma 12 · papiloma invertido (módulo propio)
   // Superposición "rayos X" de estructuras de riesgo
   overlay(tube(AEA, 0.9), 0xff2020); overlay(tube(PEA, 0.75), 0xff2020); overlay(tube(SPA, 0.8), 0xff2020);
   overlay(tube(PSA, 0.6), 0xff2020); overlay(tube(OPTIC, 2.2), 0xfff0a0).userData.ha = 1; overlay(tube(CAROTID, 2.8, 80), 0xff4060).userData.ha = 1; overlay(tube(BASILAR, 2.0), 0xff2020, 0.25).userData.ha = 1;
@@ -1525,7 +1531,8 @@ const DANGERS = [
   { id: 'supra', test: (p, r) => p.x < 6 && p.y + r * 0.5 > 36.8 && p.z < -87 && p.z > -97, msg: 'Diafragma selar / cisterna supraselar: riesgo de fístula de LCR.', bad: 2 },
   { id: 'clivdura', test: (p, r) => p.x < 12 && p.y > 6 && p.y < 26.5 && p.z - r * 0.5 < -95.4, msg: 'Duramadre del clivus abierta: detrás la arteria basilar y el tronco; fístula de LCR.', bad: 2 },
   { id: 'basilar', test: (p, r) => distPoly(p, BASILAR) < 2.0 + r * 0.6, msg: '¡Lesión de la arteria basilar! Hemorragia catastrófica.', art: BASILAR, name: 'Arteria basilar', rate: 8, max: 30, bad: 3 },
-  { id: 'jnableed', test: (p, r) => PH3 && !JNA.imaOK && p.x > 0 && JNA.inside(p, r), msg: 'Sangrado profuso del angiofibroma: controlá primero la maxilar interna (bipolar/clip) en la fosa pterigopalatina.', art: JNA_ART, name: 'Angiofibroma', rate: 4.2, max: 24 },
+  { id: 'jnableed', test: (p, r) => PH3 && !JNA.imaOK && p.x > 0 && JNA.inside(p, r) && distPoly(p, JNA_ART) > 2.4, msg: 'Sangrado profuso del angiofibroma: el tumor sangra en napa con cada resección. Sin la maxilar interna controlada, el campo se llena de sangre y se pierde la visión: aspirá, coagulá la maxilar interna y no sigas resecando hasta frenarlo.', ven: true, name: 'Angiofibroma', rate: 4.2, max: 24 },
+  { id: 'jnafeed', test: (p, r) => PH3 && !JNA.imaOK && p.x > 0 && distPoly(p, JNA_ART) < 0.9 + r * 0.6, msg: 'Sangrado arterial del angiofibroma: la rama nutricia sangra en chorro con cada latido. Aspirá, coagulá con bipolar o clipá el pedículo: si sólo lo aspirás, vuelve a sangrar.', art: JNA_ART, name: 'Rama nutricia del angiofibroma', rate: 3.0, max: 22, jet: 0.5 },
   { id: 'ima', test: (p, r) => distPoly(p, IMA) < 1.1 + r * 0.6, msg: 'Lesión de la arteria maxilar interna: sangrado arterial profuso en la fosa pterigopalatina.', art: IMA, name: 'A. maxilar interna', rate: 3.8, max: 20, jet: 0.4, R: 1.1 },
   { id: 'dpa', test: (p, r) => distPoly(p, DPA) < 0.7 + r * 0.6, msg: 'Lesión de la arteria palatina descendente: sangrado.', art: DPA, name: 'A. palatina descendente', rate: 2.2, max: 14 },
   { id: 'ioa', test: (p, r) => distPoly(p, IOA) < 0.6 + r * 0.6, msg: 'Lesión de la arteria infraorbitaria: sangrado.', art: IOA, name: 'A. infraorbitaria', rate: 1.6, max: 12 },
@@ -1570,6 +1577,7 @@ function checkDanger(lp, r) {
 function reportDanger(d) {
   RF.onDanger(d);   // >>> receso-frontal v2: registra la lesión para el checklist final
   const now = performance.now();
+  if (d.id === 'jnableed' || d.id === 'jnafeed') JNA.early = true;   // el tumor sangró antes de controlar la maxilar interna
   if (lastDanger[d.id] && now - lastDanger[d.id] < 3000) { lastDanger[d.id] = now; return; }
   lastDanger[d.id] = now;
   state.comps.unshift(d.msg.split(':')[0].replace('¡', '').replace('!', ''));
@@ -3947,12 +3955,12 @@ function setModel(m) {
   resetCuts(); setXray(state.xray); placeAnatomy(); lookKey = '__';
   if (m === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 }
-function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; if (id === 'model' && v === 'generic' && PH10) v = 'ph10'; if (id === 'model' && v === 'generic' && PH11) v = 'ph11'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; if (id === 'model' && v === 'generic' && PH10) v = 'ph10'; if (id === 'model' && v === 'generic' && PH11) v = 'ph11'; if (id === 'model' && v === 'generic' && PH12) v = 'ph12'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#model button').forEach(b => b.onclick = () => {
   if (b.dataset.v === 'ph1') { location.href = 'basico.html'; return; }
   if (b.dataset.v === 'ct') { $('#ctBox').style.display = 'block'; if (CT.mesh) setModel('ct'); else segOn('model', 'ct'); }
   else if (b.dataset.v === 'ph7' && PH7) { if (CT.mesh) setModel('ct'); }
-  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
+  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
   else setModel('generic');
 });
 $('#btnFolder').onclick = () => $('#inFolder').click();
@@ -5545,13 +5553,14 @@ const PROCS = {
     { t: 'Seguilo hasta el esfenoides', d: 'Entra al conducto óptico y hace la prominencia en la pared superolateral del seno esfenoidal, por encima del receso opticocarotídeo.', hl: 'optic', check: LOOK(['optic', 'ocr']) }
   ] },
   jna: { name: 'Angiofibroma juvenil: resección endoscópica', only: 'ph3', steps: [
-    { t: 'Identificá el angiofibroma', d: 'Masa violácea, lisa y muy vascularizada en la fosa nasal posterior, detrás de la cola de los cornetes. Nace en el foramen esfenopalatino.', hl: 'jna', view: { pos: [3.2, 12.5, -34], target: [8, 16.5, -58], angle: 0 }, tool: 'none', check: LOOK('jna') },
+    { t: 'Estadificá el angiofibroma (Radkowski)', d: 'Estadio I: limitado a nariz y rinofaringe (IA) o con extensión a senos (IB). Estadio II: fosa pterigopalatina (IIA mínima, IIB ocupada con efecto de masa, IIC con extensión a infratemporal). Estadio III: base de cráneo (IIIA mínima, IIIB intracraneal). Este fantoma es IIB: lo vas a ver ocupando la fosa pterigopalatina. El estadio define cuánto control vascular previo necesitás.', hl: 'jna', view: { pos: [3.2, 12.5, -34], target: [8, 16.5, -58], angle: 0 }, tool: 'none', check: LOOK(['jna', 'ppf']) },
+    { t: 'Identificá el angiofibroma', d: 'Masa violácea, lisa y muy vascularizada en la fosa nasal posterior, detrás de la cola de los cornetes. Nace en el foramen esfenopalatino: por ahí recibe su irrigación.', hl: 'jna', view: { pos: [3.2, 12.5, -34], target: [8, 16.5, -58], angle: 0 }, tool: 'none', check: LOOK('jna') },
     { t: 'Antrostomía maxilar amplia', d: 'Uncinectomía y antrostomía llevada hacia atrás hasta la pared posterior del seno (abordaje transmaxilar).', hl: 'font', view: { pos: [9, 18, -26], target: [17, 18, -42], angle: 30, roll: -90 }, tool: 'pinza', check: CUT('font', [16.5, 17.5, 13, 24, -50, -30], 0.4, 1) },
     { t: 'Resecá la pared posterior del seno maxilar', d: 'Con pinza o drill, en su porción medial: está abombada por el tumor (signo de Holman-Miller).', hl: 'maxpost', view: { pos: [19, 18, -36], target: [22, 19, -56], angle: 0 }, tool: 'pinza', check: CUT('maxpost', [18, 26, 12, 25.5, -55, -53], 0.4, 1) },
     { t: 'Exponé la fosa pterigopalatina', d: 'Por la ventana de la pared posterior del seno aparece la fosa pterigopalatina ensanchada, ocupada por el componente pterigopalatino del tumor.', hl: 'jna', tool: 'none', check: LOOK(['jna', 'ppf', 'ima']) },
-    { t: 'Controlá la arteria maxilar interna', d: 'Lateral al tumor, en la fosa pterigopalatina: coagulá con bipolar (o clip) su trayecto antes de resecar. Es la irrigación principal.', hl: 'ima', view: { pos: [20, 19, -42], target: [25, 21, -60], angle: 0 }, tool: 'bipolar', check: { fn: () => JNA.imaOK } },
-    { t: 'Resecá el componente pterigopalatino', d: 'Disecá el tumor de la fosa y traelo hacia medial, hacia la fosa nasal.', hl: 'jna', tool: 'pinza', check: CUT('jna', [16.8, 26, 13, 27, -66, -54], 0.45, 1) },
-    { t: 'Resecá el componente nasal', d: 'Liberá el pedículo en el foramen esfenopalatino y retirá la masa de la fosa posterior y la rinofaringe.', hl: 'jna', view: { pos: [3.2, 12.5, -34], target: [8, 16.5, -58], angle: 0 }, tool: 'pinza', check: CUT('jna', [2, 14, 11, 24, -69, -50], 0.5, 1) },
+    { t: 'Controlá la arteria maxilar interna', d: 'Por qué antes de resecar: la maxilar interna es la irrigación principal del tumor. Si lo resecás sin controlarla, sangra en cada latido y el campo se pierde. Coagulá con bipolar (o clip) su trayecto lateral al tumor, en la fosa pterigopalatina.', hl: 'ima', view: { pos: [20, 19, -42], target: [25, 21, -60], angle: 0 }, tool: 'bipolar', check: { fn: () => JNA.imaOK } },
+    { t: 'Resecá el componente pterigopalatino', d: 'Se despega como una cáscara: desde la pared posterior del seno, separá el tumor del lecho graso de la fosa y traelo hacia medial. No lo muerdas en bloque: es el paso que más sangra si la maxilar interna no está controlada.', hl: 'jna', tool: 'pinza', check: CUT('jna', [16.8, 26, 13, 27, -66, -54], 0.45, 1) },
+    { t: 'Resecá el componente nasal', d: 'Recién ahora, con la irrigación controlada, liberá el pedículo en el foramen esfenopalatino y retirá la masa de la fosa posterior y la rinofaringe.', hl: 'jna', view: { pos: [3.2, 12.5, -34], target: [8, 16.5, -58], angle: 0 }, tool: 'pinza', check: CUT('jna', [2, 14, 11, 24, -69, -50], 0.5, 1) },
     { t: 'Fresá el basiesfenoides', d: 'El tumor invade el hueso de la base de las pterigoides y del esfenoides: fresá de a capas hasta hueso sano. Cuidado con el nervio vidiano y la carótida.', hl: 'basisph', view: { pos: [5, 15, -46], target: [9, 16.5, -70], angle: 0 }, tool: 'drill', check: CUT('basisph', [2, 15, 14.5, 19.2, -80, -66], 0.2, 1) },
     { t: 'Resecá el remanente del basiesfenoides', d: 'Retirá el tumor que quedaba dentro del hueso: es el sitio principal de recidiva. Revisá la hemostasia.', hl: 'jna', tool: 'pinza', check: CUT('jna', [4, 14, 13.5, 20, -76.5, -66], 0.55, 1) }
   ] },
@@ -5607,8 +5616,21 @@ RF.init({ yr, WZi, toast, fracCut, box, TOUR, getLook: () => lookKey });
 Object.assign(PROCS, RF.procs({ box, TOUR }), F10.procs({ box, TOUR }));
 // <<< receso-frontal v2
 Object.assign(PROCS, procs11(fant11Ctx()));   // esfenoidotomía (con modo prueba) y Fantoma 11
-$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6) || (v.only === 'ph8' && PH8) || (v.only === 'ph10' && PH10) || (v.only === 'ph11' && PH11)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
-if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH8) $('#procSel').value = 'septo8'; if (PH6) $('#procSel').value = 'poli'; if (PH10) $('#procSel').value = 'muco10'; if (PH11) $('#procSel').value = 'esfen11';
+// Cierre del angiofibroma: estadio, control de la maxilar interna y tumor resecado (lista final)
+if (PH3) PROCS.jna.finish = () => {
+  const tum = Math.round(fracCut(['jna'], null, 0) * 100), bs = Math.round(fracCut(['basisph'], null, 0) * 100);
+  const ctl = !JNA.imaOK ? '✘ no' : JNA.early ? '✔ tarde (el tumor ya había sangrado)' : '✔ antes de resecar';
+  return `Estadio Radkowski: IIB (fosa pterigopalatina ocupada con efecto de masa; si hay erosión del basiesfenoides, confirmala en la TC)` +
+    `<br>Control de la maxilar interna: ${ctl} · Sangrado activo: ${bleeds.some(b => b.active) ? 'sí ⚠' : 'no ✔'}` +
+    `<br>Tumor resecado: ${tum}% · Basiesfenoides fresado: ${bs}%`;
+};
+// Fantoma 12: módulo propio (fantomas/fantoma12-papiloma.js) con sus peligros, anclas, procedimiento e info
+if (PH12) {
+  const X = papExtras({ V, LOOK, CUT, fracCut, bleeds, state, toast });
+  DANGERS.push(...X.dangers); ANCHORS.push(...X.anchors); Object.assign(INFO, X.info); PROCS.pap = X.proc;
+}
+$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6) || (v.only === 'ph8' && PH8) || (v.only === 'ph10' && PH10) || (v.only === 'ph11' && PH11) || (v.only === 'ph12' && PH12)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH8) $('#procSel').value = 'septo8'; if (PH6) $('#procSel').value = 'poli'; if (PH10) $('#procSel').value = 'muco10'; if (PH11) $('#procSel').value = 'esfen11'; if (PH12) $('#procSel').value = 'pap';
 const G = { on: false, proc: null, i: 0, t0: 0, hold: 0, wait: 0, done: false, chk: 0, errs: 0, passed: [], skip: 0, quiz: false, wrongHold: 0, lastWrong: 0 };
 // anillo naranja que señala la estructura objetivo
 const hl = new THREE.Group(); anatomy.add(hl);
@@ -5647,6 +5669,7 @@ function renderCard() {
 function startProc(id) {
   if (state.model !== 'generic') setModel('generic');
   resetCuts(); setXray(false);
+  if (id === 'jna') { JNA.imaOK = false; JNA.imaT = 0; JNA.early = false; }   // cada intento empieza sin control vascular
   G.on = true; G.proc = PROCS[id]; G.i = 0; G.t0 = performance.now(); G.done = false; G.errs = 0; G.passed = []; G.skip = 0; G.wrongHold = 0;
   RF.onStart(G.proc);   // >>> receso-frontal v2
   if (['draf3', 'sphenbil', 'sella', 'septo'].includes(id) && !VRSET.both) { setBoth(true, true); toast('Cirugía por ambas fosas: en VR se habilitó cruzar el tabique.'); }
@@ -6195,6 +6218,7 @@ goTo(TOUR[0]); state.anim.t = 1;
 if (PH3) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 3 (angiofibroma)'; setTimeout(() => toast('Fantoma 3: angiofibroma juvenil nasofaríngeo derecho. Ocupa la fosa nasal posterior, pasa por el foramen esfenopalatino a la fosa pterigopalatina e invade el basiesfenoides. Hacé la resección en Cirugía guiada.', 9000), 600); }
 if (PH8) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Septum en L'; setTimeout(() => toast('Fantoma 8: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Seguí la septoplastia guiada: identificá la L y la cresta, respetá 1 cm de pilar caudal y fijá la L al final.', 10000), 800); }
 if (PH5) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Septum desviado'; setTimeout(() => toast('Septum desviado: desviación en C hacia la fosa derecha y espolón condrovomeriano que toca el cornete inferior. Septoplastia: incisión con bisturí, colgajos mucopericóndricos con Freer de ambos lados, separar, resecar espolón y cartílago desviado, reposicionar. Seguila en Cirugía guiada.', 10000), 800); }
+if (PH12) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 12 (papiloma invertido)'; setTimeout(() => toast('Fantoma 12: papiloma invertido del meato medio. Ubicá el origen en la pared lateral: la base ancha es lo que hay que extirpar. Resecá en bloque con su margen de mucosa, sin morder la masa, y orientá la pieza para patología.', 10000), 800); }
 if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Poliposis nasosinusal'; setTimeout(() => toast('Poliposis nasosinusal: pólipos en el meato medio, el receso frontal, el etmoides anterior y posterior, la hendidura olfatoria y el receso esfenoetmoidal. Usá el shaver (sólo tejido blando), la pinza cortante o la de agarre. Base: Fantoma Human Atlas.', 10000), 800); }
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2

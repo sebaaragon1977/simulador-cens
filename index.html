@@ -50,6 +50,7 @@
   #gProc{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
   #gStep{font-size:15px;font-weight:650;margin:2px 0 4px}
   #gText{font-size:12.5px;color:#d5dbe1}
+  #gWhy{font-size:11.8px;color:#a9d8c4;margin-top:6px;line-height:1.35}
   #gcard.ok{border-color:#8ce99a;background:rgba(12,40,22,.92)}
   .gbar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin:8px 0 2px;overflow:hidden}#gFill{height:100%;background:var(--acc);width:0}
   #gcard .row{margin-top:8px}#gcard .row button{flex:0 0 auto}
@@ -131,7 +132,7 @@
 <div id="botBox"><header><span>💬 Asistente del simulador</span><button id="botX" title="Cerrar">✕</button></header><div id="botLog"></div>
 <form id="botForm" autocomplete="off"><input id="botIn" placeholder="Ej.: ¿qué es el agger nasi? · cómo hago un Draf IIa · controles VR"><button>Enviar</button></form></div>
 <div id="bleedInfo"></div><div id="fxInfo"></div>
-<div id="gcard"><div id="gProc"></div><div id="gStep"></div><div id="gText"></div><div class="gbar"><div id="gFill"></div></div>
+<div id="gcard"><div id="gProc"></div><div id="gStep"></div><div id="gText"></div><div id="gWhy"></div><div class="gbar"><div id="gFill"></div></div>
   <div class="row"><button id="gView">Ir a la vista</button><button id="gSkip">Saltar paso</button><button id="gExit">Salir</button></div></div>
 <div id="labels"></div>
 <div id="tipLab"></div>
@@ -146,7 +147,7 @@
   <div class="grp"><label>Fosa nasal</label>
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
-    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ct">TC del paciente</button></div>
+    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ct">TC del paciente</button></div>
     <div id="ctBox" style="display:none">
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -265,6 +266,7 @@
 
 <script type="module">
 import * as THREE from 'three';
+import { F8_SEPT, strutShift, septChecklist, makeF8Proc } from './fantomas/fantoma8-septum-L.js';
 
 /* ============================== BASE ============================== */
 const $ = s => document.querySelector(s);
@@ -418,7 +420,7 @@ const TISSUE_CUT = {
         vec3 spong = mix(vec3(0.9, 0.8, 0.66), vec3(0.5, 0.16, 0.12), smoothstep(0.55, 0.75, pn));
         diffuseColor.rgb = mix(diffuseColor.rgb, spong, cutEdge * 0.95);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.22, 0.17), cutHalo * (1.0 - cutEdge) * 0.25);`,
-  cart: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.93), cutEdge * 0.7);`,
+  cart: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.88, 0.98), cutEdge * 0.8);`,
   fat: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.78, 0.3), cutEdge * 0.6);`,
   tumor: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.02, 0.06), cutEdge * 0.9);`,
   nerve: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.3, 0.2), cutEdge * 0.6);`,
@@ -526,7 +528,7 @@ function addCut(p, r) {
   if (changed) { cutDirty = true; nCuts++; $('#nCuts').textContent = nCuts; }
   return changed;
 }
-function resetCuts() { cutVol.fill(0); cutDirty = true; nCuts = 0; $('#nCuts').textContent = 0; state.comps = []; renderLog(); if (typeof resetFx === 'function') resetFx(); }
+function resetCuts() { cutVol.fill(0); cutDirty = true; nCuts = 0; $('#nCuts').textContent = 0; state.comps = []; renderLog(); if (typeof resetFx === 'function') resetFx(); septReset(); }
 function isCut(lp) {
   const { o, vox, nx, ny, nz } = CV;
   const i = Math.floor((lp.x - o.x) / vox), j = Math.floor((lp.y - o.y) / vox), k = Math.floor((lp.z - o.z) / vox);
@@ -575,7 +577,7 @@ function setLiteLook(on) {
 }
 const M = {
   muc: mat('#d27069'), mucC: mat('#d27069', { cut: true }), sept: mat('#d97c74'), floor: mat('#cd6c64', { cut: true }),
-  cart: mat('#dfe5ea', { cut: true, map: false, rough: 0.5 }), septbone: mat('#e6d2ae', { cut: true, map: false }), flap: mat('#d6786f'),
+  cart: mat('#e4edf5', { cut: true, map: false, rough: 0.5 }), septbone: mat('#e6d2ae', { cut: true, map: false }), flap: mat('#d6786f'),
   turb: mat('#c85a56'), turbC: mat('#c85a56', { cut: true }), cell: mat('#dc8c7e', { cut: true }), bulla: mat('#d47a70', { cut: true }),
   unc: mat('#cf6a63', { cut: true }), bone: mat('#e4bea6', { cut: true }), lamina: mat('#e9cbb0', { cut: true }),
   sinus: mat('#e2a496'), sinusC: mat('#e2a496', { cut: true }), septC: mat('#d97c74', { cut: true }), fat: mat('#f0cc4f', { rough: 0.45, map: false }), dura: mat('#a3a8c8', { map: false }),
@@ -592,6 +594,9 @@ applyTissues(M);
 const INFO = {
   septum: ['Tabique nasal (septum)', 'Límite medial de la fosa. Se puede fresar: septectomía superior (Draf III) o posterior (esfenoidotomía bilateral). Arriba, el contacto con la lámina cribosa es zona de riesgo.'],
   polyp: ['Pólipo nasal', 'Mucosa edematosa pediculada (rinosinusitis crónica con pólipos, inflamación tipo 2). Se reseca con shaver o pinza cortante, sin arrancar mucosa sana ni tocar hueso.'],
+  spurL: ['Espolón septal izquierdo', 'Espolón caudal del lado contrario, en la misma unión condrovomeriana. Se ve después de separar los colgajos y de resecar el cartílago desviado. Se resecan ambos al ras del piso.'],
+  crest: ['Cresta maxilar', 'Reborde óseo del piso nasal, debajo del borde caudal del tabique. Es el punto de apoyo donde la L debe reubicarse y fijarse.'],
+  lstrut: ['L de soporte (cartílago cuadrangular)', 'Pilar dorsal y caudal que sostiene la punta. Conservá al menos 1 cm de cada borde; la L luxada se reubica sobre la cresta, no se reseca.'],
   spur: ['Espolón septal', 'Cresta ósea/cartilaginosa en la unión condrovomeriana que se proyecta hacia la fosa y contacta el cornete inferior. Se reseca después de despegar ambos colgajos mucopericóndricos.'],
   hernia: ['Grasa orbitaria herniada', 'Prolapso por una apertura de la lámina papirácea. Se retrae con bipolar o se toma con pinza; nunca con shaver.'],
   septcart: ['Cartílago cuadrangular', 'Se expone al elevar el colgajo mucopericóndrico. En la septoplastia se reseca la parte desviada conservando una L de ~1 cm dorsal y caudal.'],
@@ -851,37 +856,49 @@ const PH4 = new URLSearchParams(location.search).get('fantoma') === '4';
 const PH5 = new URLSearchParams(location.search).get('fantoma') === '5';   // septum desviado con espolón (septoplastia)
 const PH6 = new URLSearchParams(location.search).get('fantoma') === '6';   // poliposis nasosinusal (base Human Atlas)
 const PH7 = new URLSearchParams(location.search).get('fantoma') === '7';   // TC real (CT-SCOPE P13) con referencias, atlas y cornetes afinados
+const PH8 = new URLSearchParams(location.search).get('fantoma') === '8';   // septum en L con luxación caudal y espolones bilaterales (septoplastia)
+const SEPT_ON = PH5 || PH8;   // septum con desviación, espolón(es) y colgajos mucopericóndricos
 const HAB = PH4 || PH6;   // fantomas con la órbita y la base de cráneo de Z-Anatomy
 const HA = HAB ? {"GLOBE_C":[35.66,40.42,-25.14],"GLOBE_R":12.69,"MRECT":[[20.9,35.37,-73.71],[20.9,34.38,-70.32],[20.9,33.43,-66.53],[21.94,41.64,-49.14],[22.64,43.13,-39.9],[22.38,42.23,-33.55],[22.25,41.09,-29.62],[22.7,38.92,-25.42],[25.46,35.84,-20.76],[26.85,36.78,-18.41]],"IRECT":[[20.9,33.49,-75.89],[21.95,31.43,-72.7],[21.87,27.1,-66.9],[23.17,29.27,-57.68],[25.55,33.76,-43.11],[26.81,32.01,-38.79],[29.45,29.13,-32.41],[32.82,27.9,-27.58],[36.85,27.95,-23.45],[39.72,30.52,-19.86]],"SRECT":[[21.37,38.63,-74.14],[25.18,37.42,-69.51],[27.42,36.93,-66.48],[28.79,41.4,-58.31],[32.85,50.6,-43.71],[35.31,51.52,-35.3],[36.29,52.04,-33.79],[38.63,52.56,-26.93],[39.86,50.94,-22.03],[39.64,48.36,-18.35]],"LRECT":[[23.08,37.24,-75.23],[25.83,36.41,-71.7],[29.59,35.77,-68.17],[35.54,42.29,-51.66],[39.46,46.54,-42.75],[41.76,45.47,-38.42],[46.27,44.35,-33.82],[47.71,43.16,-30.05],[47.68,41.07,-24.29],[46.13,38.67,-21.01]],"SOBL":[[20.0,35.92,-72.67],[20.0,36.48,-67.16],[20.0,50.92,-44.11],[20.44,52.16,-33.6],[21.44,54.63,-23.63],[21.07,55.27,-14.88],[27.09,53.14,-21.3],[32.33,52.36,-26.42],[39.1,50.74,-31.53],[42.32,45.79,-35.87]],"OPTORB":[[34.83,43.01,-30.33],[33.83,43.26,-36.02],[32.29,44.02,-42.01],[30.38,42.66,-47.75],[28.72,38.85,-53.94],[26.79,35.23,-62.33],[23.88,34.74,-68.12]],"OPTIC":[[23.88,34.74,-68.12],[18.36,38.07,-74.96],[13.21,41.32,-82.1],[6.59,44.24,-88.0]],"CAROTID":[[28.82,5.15,-108.7],[27.37,9.97,-106.47],[24.74,12.72,-102.39],[22.57,14.52,-97.48],[20.8,16.3,-92.39],[19.21,18.64,-87.52],[18.38,22.95,-84.07],[18.74,28.45,-82.94],[17.83,33.94,-83.17],[15.37,38.63,-85.03]],"BASILAR":[[0.0,15.39,-109.93],[0.0,25.43,-102.89],[0.0,37.2,-99.4]]} : null;
 /* Fantoma 5: desviación septal en C hacia la fosa derecha + espolón en la unión condrovomeriana (cresta posteroinferior oblicua)
    Coordenadas de diseño: x lateral de la fosa derecha. SEPT.k (desviación) y SEPT.spur (espolón) bajan a 0 cuando se corrigen. */
-const SEPT = { k: 1, spur: 1, kT: 1, spurT: 1, A: 3.4, a: [-15, 4.5], b: [-50, 13.5], rx: 2.5, ry: 2.0, h: 5.6, done: false, cartDone: false };
+const SEPT = { k: 1, spur: 1, spurL: PH8 ? 1 : 0, kT: 1, spurT: 1, spurLT: PH8 ? 1 : 0, strutK: 1, strutKT: 1, A: 3.4, a: [-15, 4.5], b: [-50, 13.5], rx: 2.5, ry: 2.0, h: 5.6,
+  cy: 17, cz: -24, wy: 10, wz: 17, zL: [-68, -52], zR: [0, 6], strut: null, done: false, doneL: false, cartDone: false, perf: false, strutFixed: false, ...(PH8 ? F8_SEPT : {}) };
 { const dz = SEPT.b[0] - SEPT.a[0], dy = SEPT.b[1] - SEPT.a[1], L = Math.hypot(dz, dy); SEPT.u = [dz / L, dy / L]; SEPT.L = L / 2; SEPT.c = [(SEPT.a[0] + SEPT.b[0]) / 2, (SEPT.a[1] + SEPT.b[1]) / 2]; }
-function septDev(y, z) {   // desviación en C (máx. ~3,4 mm a ~2 cm del piso, en la mitad anterior)
-  if (!PH5) return 0;
-  const fz = THREE.MathUtils.smoothstep(z, -68, -52) * (1 - THREE.MathUtils.smoothstep(z, 0, 6));
-  return SEPT.A * SEPT.k * Math.exp(-(((y - 17) / 10) ** 2) - ((z + 24) / 17) ** 2) * fz;
+function septDev(y, z) {   // desviación en C (fantoma 5) o desviación derecha + L luxada (fantoma 8); x del esqueleto septal
+  if (!SEPT_ON) return 0;
+  const fz = THREE.MathUtils.smoothstep(z, SEPT.zL[0], SEPT.zL[1]) * (1 - THREE.MathUtils.smoothstep(z, SEPT.zR[0], SEPT.zR[1]));
+  return SEPT.A * SEPT.k * Math.exp(-(((y - SEPT.cy) / SEPT.wy) ** 2) - ((z - SEPT.cz) / SEPT.wz) ** 2) * fz + strutShift(SEPT.strut, y, z) * SEPT.strutK;
 }
-function spurBaseX() { return SEPT.A * Math.exp(-(((SEPT.c[1] - 17) / 10) ** 2) - ((SEPT.c[0] + 24) / 17) ** 2) + SEPT.h - SEPT.rx; }
-function spurX(y, z) {   // borde lateral del espolón (elipsoide alargado) en (y, z); -1e9 si no hay espolón ahí
-  if (!PH5 || SEPT.spur <= 0) return -1e9;
+function spurBaseX() { return SEPT.A * Math.exp(-(((SEPT.c[1] - SEPT.cy) / SEPT.wy) ** 2) - ((SEPT.c[0] - SEPT.cz) / SEPT.wz) ** 2) + SEPT.h - SEPT.rx; }
+// Espolón: borde lateral en (y, z) del lado sx (+1 derecho, -1 izquierdo); -1e9 si no hay espolón ahí.
+// El izquierdo es el espejo del derecho; su base no lleva la desviación (la L luxada la desplaza, no el espolón).
+function spurX(y, z, sx = 1) {
+  if (!SEPT_ON || (sx < 0 ? SEPT.spurL : SEPT.spur) <= 0) return -1e9;
   const dz = z - SEPT.c[0], dy = y - SEPT.c[1], t = dz * SEPT.u[0] + dy * SEPT.u[1], p = dz * SEPT.u[1] - dy * SEPT.u[0];
   const q = 1 - (t / SEPT.L) ** 2 - (p / SEPT.ry) ** 2;
-  return q <= 0 ? -1e9 : spurBaseX() * SEPT.k + (SEPT.rx * Math.sqrt(q)) * SEPT.spur;
+  if (q <= 0) return -1e9;
+  return sx < 0 ? -(SEPT.h - SEPT.rx + SEPT.rx * Math.sqrt(q) * SEPT.spurL) : spurBaseX() * SEPT.k + (SEPT.rx * Math.sqrt(q)) * SEPT.spur;
 }
-function spurMucX(y, z) {   // mucosa que cubre el espolón: mismo eje, un poco más ancha y redondeada
-  if (!PH5 || SEPT.spur <= 0) return -1e9;
+function spurMucX(y, z, sx = 1) {   // mucosa que cubre el espolón: mismo eje, un poco más ancha y redondeada
+  if (!SEPT_ON || (sx < 0 ? SEPT.spurL : SEPT.spur) <= 0) return -1e9;
   const dz = z - SEPT.c[0], dy = y - SEPT.c[1], t = dz * SEPT.u[0] + dy * SEPT.u[1], p = dz * SEPT.u[1] - dy * SEPT.u[0];
   const q = 1 - (t / (SEPT.L + 1.6)) ** 2 - (p / (SEPT.ry + 1.6)) ** 2;
-  return q <= 0 ? -1e9 : spurBaseX() * SEPT.k + (SEPT.rx + 0.75) * Math.pow(q, 0.42) * SEPT.spur;
+  if (q <= 0) return -1e9;
+  const g = (SEPT.rx + 0.75) * Math.pow(q, 0.42);
+  return sx < 0 ? -(SEPT.h - SEPT.rx + g * SEPT.spurL) : spurBaseX() * SEPT.k + g * SEPT.spur;
 }
 function skelX(y, z) { return septDev(y, z); }                              // cartílago / hueso
 function septX(y, z, sx) {                                                   // superficie de la mucosa septal de cada lado
   const d = septDev(y, z);
-  if (sx > 0) return Math.max(d + 0.8, spurMucX(y, z));
-  return d - 0.8;
+  if (sx > 0) return Math.max(d + 0.8, spurMucX(y, z, 1));
+  const l = spurMucX(y, z, -1);
+  return l < -1e8 ? d - 0.8 : Math.min(d - 0.8, l);
 }
-function septSolidX(y, z, sx) { return sx > 0 ? Math.max(skelX(y, z), spurX(y, z)) : skelX(y, z); }
+function septSolidX(y, z, sx) {
+  if (sx > 0) return Math.max(skelX(y, z), spurX(y, z, 1));
+  const l = spurX(y, z, -1); return l < -1e8 ? skelX(y, z) : Math.min(skelX(y, z), l);
+}
 let QRES = 2.2;   // resolución de quad() (el septum del fantoma 5 necesita malla fina para el espolón)
 const JNA = { imaOK: false, imaT: 0,
   lobes: [ { c: [8.2, 17.5, -59], r: [5.6, 5.8, 9.5] },      // componente nasal: fosa posterior y rinofaringe
@@ -943,20 +960,25 @@ const NLD = [[17.6, 3.5, -16], [18.2, 14, -15.5], [18.6, 28, -14.5]];
 
 function buildAnatomy() {
   // Septum y piso
-  if (PH5) QRES = 0.6;
+  if (SEPT_ON) QRES = 0.6;
   add(quad([0.8, 0, 6], [0.8, 0, -66], [0.8, 48, 6], 0.4), M.septC, 'septum');
   add(quad([0.8, 0, -66], [0.8, 0, -71], [0.8, 14, -66]), M.septC, 'septum');
   add(quad([0, 0, 6], [0, 0, -30], [0, 48, 6], 0.05), M.cart, 'septcart', { noMirror: true });
   add(quad([0, 0, -30], [0, 0, -66], [0, 48, -30], 0.05), M.septbone, 'septbone', { noMirror: true });
   add(quad([0, 0, -66], [0, 0, -71], [0, 14, -66], 0.05), M.septbone, 'septbone', { noMirror: true });
   QRES = 2.2;
-  if (PH5) {   // espolón: elipsoide óseo macizo a lo largo de la cresta condrovomeriana
-    const g = new THREE.SphereGeometry(1, 40, 24); g.scale(SEPT.rx, SEPT.ry, SEPT.L);
-    const al = Math.atan2(-SEPT.u[1], SEPT.u[0]); g.rotateX(al); g.translate(spurBaseX(), SEPT.c[1], SEPT.c[0]);
-    const m = mat('#e6d2ae', { cut: true, map: false }); m.userData.tissue = 'bone';
-    const inv = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationX(-al));
-    m.userData.solid = { c: V(spurBaseX(), SEPT.c[1], SEPT.c[0]), r0: V(SEPT.rx * 0.97, SEPT.ry * 0.97, SEPT.L * 0.97), rU: { value: V(SEPT.rx * 0.97, SEPT.ry * 0.97, SEPT.L * 0.97) }, rot: inv, abs: false };
-    SOLID_MATS.push(m); add(g, m, 'spur', { noMirror: true });
+  if (SEPT_ON) {   // espolón(es): elipsoide óseo macizo a lo largo de la cresta condrovomeriana (uno por lado en el fantoma 8)
+    const al = Math.atan2(-SEPT.u[1], SEPT.u[0]), inv = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationX(-al));
+    const spurMesh = (sx, key) => {
+      const bx = sx < 0 ? -(SEPT.h - SEPT.rx) : spurBaseX();
+      const g = new THREE.SphereGeometry(1, 40, 24); g.scale(SEPT.rx, SEPT.ry, SEPT.L);
+      g.rotateX(al); g.translate(bx, SEPT.c[1], SEPT.c[0]);
+      const m = mat('#e6d2ae', { cut: true, map: false }); m.userData.tissue = 'bone';
+      m.userData.solid = { c: V(bx, SEPT.c[1], SEPT.c[0]), r0: V(SEPT.rx * 0.97, SEPT.ry * 0.97, SEPT.L * 0.97), rU: { value: V(SEPT.rx * 0.97, SEPT.ry * 0.97, SEPT.L * 0.97) }, rot: inv, abs: false };
+      SOLID_MATS.push(m); add(g, m, key, { noMirror: true });
+    };
+    spurMesh(1, 'spur');
+    if (SEPT.spurL > 0) spurMesh(-1, 'spurL');
   }
   add(quad([0, 0, 6], [17, 0, 6], [0, 0, -70]), M.floor, 'floor');
   add(quad([0, 0, 6], [17, 0, 6], [0, 22, 6]), M.muc, 'vest');
@@ -1214,14 +1236,22 @@ function septApply() {   // recalcula x de mucosa y esqueleto septal según la d
     pa.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
   }
 }
-if (PH5) {
+let septReady = false;
+if (SEPT_ON) {
   for (const m of meshes) {
     const k = m.userData.key; if (!['septum', 'septcart', 'septbone'].includes(k)) continue;
     const pa = m.geometry.attributes.position, plane = k === 'septum' ? (m.userData.mirror ? -0.8 : 0.8) : 0, sb = new Float32Array(pa.count);
     for (let i = 0; i < pa.count; i++) sb[i] = pa.array[i * 3] - plane;
     m.userData.sb = sb; SEPT_M.push(m);
   }
+  septApply(); septReady = true;
+}
+const SEPT_SPUR0 = { spur: SEPT.spur, spurL: SEPT.spurL, spurT: SEPT.spurT, spurLT: SEPT.spurLT };
+function septReset() {   // al reiniciar el procedimiento vuelven el septum, el espolón(es) y la L a su posición inicial
+  if (!SEPT_ON || !septReady) return;
+  Object.assign(SEPT, SEPT_SPUR0, { k: 1, kT: 1, strutK: 1, strutKT: 1, done: false, doneL: false, cartDone: false, perf: false, strutFixed: false });
   septApply();
+  for (const sp of meshes) { const kk = sp.userData.key; if (kk === 'spur' || kk === 'spurL') sp.visible = true; }
 }
 
 /* ============================== FANTOMA 6: POLIPOSIS NASOSINUSAL ==============================
@@ -1430,6 +1460,8 @@ if (HAB) { const A = { optic: [16.2, 38.1, -75], ica_pc: [16.5, 18.6, -87.5], ic
   mrect: [20.4, 42.2, -33.6], irect: [26.8, 30, -38.8], srect: [35.3, 49.6, -35.3], sobl: [19.4, 52.2, -33.6], opticorb: [28.3, 42.7, -47.8], globe: [23.2, 40.4, -25.1] };
   ANCHORS.forEach(a => { if (A[a.key]) a.p.set(...A[a.key]); }); }
 if (WZK) ANCHORS.forEach(a => a.p.z = WZ(a.p.z));
+if (SEPT_ON) ANCHORS.push({ key: 'spur', p: V(spurBaseX(), SEPT.c[1], SEPT.c[0]), el: null });
+if (PH8) ANCHORS.push({ key: 'spurL', p: V(-(SEPT.h - SEPT.rx), SEPT.c[1], SEPT.c[0]), el: null }, { key: 'crest', p: V(0, 0.6, -12), el: null }, { key: 'lstrut', p: V(0.5, 4, -6), el: null });
 if (PH3) ANCHORS.push({ key: 'jna', p: V(6.6, 23, -55), el: null }, { key: 'jna', p: V(21, 24, -55), el: null }, { key: 'basisph', p: V(9, 15.2, -70), el: null });
 
 /* ============================== RIESGOS ============================== */
@@ -2244,7 +2276,7 @@ function clampFossa(wp) {   // sólo VR y con una fosa: no se cruza el plano del
   if (l.distanceTo(state.model === 'ct' ? (CT.entry[state.side] || l) : V(6, 14, 2)) > 140) return false;   // a más de 14 cm de la narina no hay tabique que respetar
   if (state.model === 'ct') {
     const b = CT.cx; if (state.side > 0 && l.x > b - 0.8) { l.x = b - 0.8; hit = true; } else if (state.side < 0 && l.x < b + 0.8) { l.x = b + 0.8; hit = true; }
-  } else { const lim = PH5 ? septX(l.y, WZi(l.z), 1) : 0.8; if (l.x < lim) { l.x = lim; hit = true; } }
+  } else { const lim = SEPT_ON ? septX(l.y, WZi(l.z), 1) : 0.8; if (l.x < lim) { l.x = lim; hit = true; } }
   if (hit) wp.copy(anatomy.localToWorld(l)); return hit;
 }
 let lastSeptHaptic = 0;
@@ -3865,12 +3897,12 @@ function setModel(m) {
   resetCuts(); setXray(state.xray); placeAnatomy(); lookKey = '__';
   if (m === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 }
-function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#model button').forEach(b => b.onclick = () => {
   if (b.dataset.v === 'ph1') { location.href = 'basico.html'; return; }
   if (b.dataset.v === 'ct') { $('#ctBox').style.display = 'block'; if (CT.mesh) setModel('ct'); else segOn('model', 'ct'); }
   else if (b.dataset.v === 'ph7' && PH7) { if (CT.mesh) setModel('ct'); }
-  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
+  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
   else setModel('generic');
 });
 $('#btnFolder').onclick = () => $('#inFolder').click();
@@ -4496,32 +4528,51 @@ function shaverAct(lp, dt) {
 
 
 /* ---------- septoplastia (fantoma 5): control del espolón, del cartílago desviado y de la L de soporte ---------- */
-const SPUR_PTS = [];
-if (PH5) for (let i = 0; i < 400 && SPUR_PTS.length < 90; i++) {
+const SPUR_PTS = [], SPUR_PTS_L = [];
+if (SEPT_ON) for (let i = 0; i < 800 && (SPUR_PTS.length < 90 || SPUR_PTS_L.length < 90); i++) {
   const t = (Math.random() * 2 - 1) * 0.85, a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 0.8;
   const z = SEPT.c[0] + SEPT.u[0] * t * SEPT.L + SEPT.u[1] * Math.sin(a) * rr * SEPT.ry, y = SEPT.c[1] + SEPT.u[1] * t * SEPT.L - SEPT.u[0] * Math.sin(a) * rr * SEPT.ry;
-  const x = spurBaseX() + Math.cos(a) * rr * SEPT.rx; if (x > skelX(y, z) + 0.6) SPUR_PTS.push(V(x, y, z));
+  const x = spurBaseX() + Math.cos(a) * rr * SEPT.rx; if (x > skelX(y, z) + 0.6 && SPUR_PTS.length < 90) SPUR_PTS.push(V(x, y, z));
+  const xl = -(SEPT.h - SEPT.rx) + Math.cos(a) * rr * SEPT.rx; if (xl < skelX(y, z) - 0.6 && SPUR_PTS_L.length < 90) SPUR_PTS_L.push(V(xl, y, z));
 }
 let septoT = 0;
+function septoTear(lp) {   // despegar con la Freer el borde caudal sin incisión: el colgajo se desgarra
+  const z = WZi(lp.z);
+  if (state.prepping || lp.y > 3.5 || z < -26 || z > 2) return;
+  if (incisions.some(q => Math.abs(WZi(q.z) - z) < 2 && Math.abs(q.y - lp.y) < 2.5)) return;
+  reportDanger({ id: 'tearcaud', msg: 'Riesgo de desgarro del colgajo en el borde caudal: la Freer tira de una mucosa sin incidir. Incidí primero el borde, ~1 cm por detrás del caudal (Killian).' });
+}
 function septoUpdate(dt) {
-  if (!PH5) return;
-  const k0 = SEPT.k, s0 = SEPT.spur;
+  if (!SEPT_ON) return;
+  const k0 = SEPT.k, s0 = SEPT.spur, l0 = SEPT.spurL, u0 = SEPT.strutK;
   SEPT.k += (SEPT.kT - SEPT.k) * Math.min(1, dt * 1.2); SEPT.spur += (SEPT.spurT - SEPT.spur) * Math.min(1, dt * 1.2);
-  if (Math.abs(SEPT.k - k0) + Math.abs(SEPT.spur - s0) > 1e-4) { septApply(); const sp = meshes.find(m => m.userData.key === 'spur'); if (sp) sp.visible = SEPT.spur > 0.08; }
+  SEPT.spurL += (SEPT.spurLT - SEPT.spurL) * Math.min(1, dt * 1.2); SEPT.strutK += (SEPT.strutKT - SEPT.strutK) * Math.min(1, dt * 1.2);
+  if (Math.abs(SEPT.k - k0) + Math.abs(SEPT.spur - s0) + Math.abs(SEPT.spurL - l0) + Math.abs(SEPT.strutK - u0) > 1e-4) {
+    septApply();
+    for (const sp of meshes) { const kk = sp.userData.key; if (kk === 'spur') sp.visible = SEPT.spur > 0.08; else if (kk === 'spurL') sp.visible = SEPT.spurL > 0.08; }
+  }
   septoT -= dt; if (septoT > 0) return; septoT = 0.5;
   if (!SEPT.done && SPUR_PTS.length) {
     let c = 0; for (const q of SPUR_PTS) if (isCut(q)) c++;
-    if (c / SPUR_PTS.length > 0.55) { SEPT.done = true; SEPT.spurT = 0; toast('✔ Espolón resecado: la fosa derecha queda libre a nivel del cornete inferior.', 5000); }
+    if (c / SPUR_PTS.length > 0.55) { SEPT.done = true; SEPT.spurT = 0; toast('✔ Espolón derecho resecado: la fosa derecha queda libre a nivel del cornete inferior.', 5000); }
   }
+  if (PH8 && !SEPT.doneL && SPUR_PTS_L.length) {
+    let c = 0; for (const q of SPUR_PTS_L) if (isCut(q)) c++;
+    if (c / SPUR_PTS_L.length > 0.55) { SEPT.doneL = true; SEPT.spurLT = 0; toast('✔ Espolón izquierdo resecado: la fosa izquierda queda libre a nivel del piso.', 5000); }
+  }
+  if (PH8 && !SEPT.strutFixed && state.stitches >= 2) { SEPT.strutFixed = true; SEPT.strutKT = 0; toast('✔ L de soporte fijada con puntos: vuelve a la línea media en la maqueta.', 5000); }
   if (!SEPT.cartDone && fracCut(['septcart'], box(-6, 6, 6, 28, -34, -8)) > 0.3) { SEPT.cartDone = true; SEPT.kT = 0.15; toast('✔ Cartílago desviado resecado: el tabique se endereza. Reposicioná los colgajos.', 5000); }
 }
 function septoDanger(lp) {
-  if (!PH5 || state.prepping) return;
+  if (!SEPT_ON || state.prepping) return;
   const z = WZi(lp.z), sk = skelX(lp.y, z);
-  if (Math.abs(lp.x - sk) > 2.2 && !(spurX(lp.y, z) > -1e8 && Math.abs(lp.x - spurX(lp.y, z)) < 2.2)) return;
+  if (state.tool === 'scalpel' && lp.x < septX(lp.y, z, -1) - 0.6 && !SEPT.perf && !flaps.some(f => f.sx < 0 && detFrac(f) > 0.3)) {
+    SEPT.perf = true; reportDanger({ id: 'septperf', msg: 'Perforación septal: el bisturí atravesó el tabique hasta la mucosa del lado contrario. Para la condrotomía cortá sólo el cartílago y no pases la mucosa del otro lado.' }); }
+  const sxS = lp.x < sk ? -1 : 1, spE = spurX(lp.y, z, sxS);
+  if (Math.abs(lp.x - sk) > 2.2 && !(spE > -1e8 && Math.abs(lp.x - spE) < 2.2)) return;
   if (!['pinza', 'drill', 'retro', 'scalpel'].includes(state.tool)) return;
-  if (spurX(lp.y, z) > -1e8 && !flaps.some(f => f.sx > 0 && detFrac(f) > 0.5)) reportDanger({ id: 'spurtear', msg: 'Mordiste el espolón sin despegar la mucosa: desgarro mucoso y riesgo de perforación septal. Elevá primero los colgajos.' });
-  if (state.tool !== 'scalpel' && z > -32 && (z > -3 || lp.y > septRoof(lp.z) - 9)) reportDanger({ id: 'lstrut', msg: 'Corte en la L de soporte (dorsal o caudal): riesgo de nariz en silla de montar y caída de la punta.', bad: 2 });
+  if (spE > -1e8 && !flaps.some(f => f.sx === sxS && detFrac(f) > 0.5)) reportDanger({ id: 'spurtear', msg: 'Mordiste el espolón sin despegar la mucosa que lo cubre: se desgarra la mucosa y queda un defecto que puede perforar el tabique. Elevá primero el colgajo de ese lado con la Freer.' });
+  if (state.tool !== 'scalpel' && z > -32 && (z > -3 || lp.y > septRoof(lp.z) - 9)) reportDanger({ id: 'lstrut', msg: 'Corte a menos de 1 cm del borde de la L de soporte (dorsal o caudal): el cartílago pierde sostén y aparece nariz en silla de montar o caída de la punta. Mantené 1 cm de cartílago.' });
 }
 
 
@@ -4599,7 +4650,7 @@ function updateToolAction(dt) {
   }
   if (state.tool === 'scalpel') { const camL = anatomy.worldToLocal(state.vr ? tipWorld.clone().addScaledVector(vrFwd, -10 * state.S) : endoCam.position.clone()); scalpelCut(lp, lp.clone().sub(camL).normalize()); return; }
   if (state.tool === 'shaver') { shaverAct(lp, dt); return; }
-  if (state.tool === 'freer') { const q = state.vr ? anatomy.worldToLocal(tipWorld.clone()) : lp, zq = WZi(q.z), sd = q.x < skelX(q.y, zq) ? -1 : 1; if (Math.abs(q.x - septX(q.y, zq, sd)) < 3.5) dissect(V(sd * 0.8, q.y, q.z)); else if (flaps.some(f => f.lat)) dissectLat(q); return; }
+  if (state.tool === 'freer') { const q = state.vr ? anatomy.worldToLocal(tipWorld.clone()) : lp, zq = WZi(q.z), sd = q.x < skelX(q.y, zq) ? -1 : 1; if (Math.abs(q.x - septX(q.y, zq, sd)) < 3.5) { if (SEPT_ON) septoTear(q); dissect(V(sd * 0.8, q.y, q.z)); } else if (flaps.some(f => f.lat)) dissectLat(q); return; }
   if (state.tool === 'aspirador') { suctionOn = true; suctionTipL.copy(lp); return; }
   if (PH3 && !JNA.imaOK && (state.tool === 'bipolar' || state.tool === 'monopolar') && lp.x > 0 && distPoly(lp, IMA) < 2.6 && lp.x > 22) {
     JNA.imaT += dt;
@@ -4844,7 +4895,7 @@ function elevateFlap(lp) {   // delimita el colgajo (por las incisiones) y lo de
 
 /* ---------- espesor del colgajo mucopericóndrico (~0,8 mm): cara profunda (pericondrio) y borde ---------- */
 const FLAP_T = 0.8;
-const flapUnderMat = mat('#e9c6b8', { map: false, rough: 0.5 });
+const flapUnderMat = mat('#f1e0d8', { map: false, rough: 0.5 });   // cara profunda del colgajo: pericondrio/fibroso, más pálido que la mucosa
 function makeFlapThick(f) {
   const g0 = f.mesh.geometry, nv = f.pos.length / 3, idx = g0.index.array, cnt = new Map();
   for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a = idx[t + e], b = idx[t + (e + 1) % 3], k = a < b ? a + ',' + b : b + ',' + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
@@ -4908,7 +4959,7 @@ function grabFlapAt(lp, f, depth) {
 function releaseFlap() { if (flapGrab) { flapGrab = null; jawClose = 0; } }
 function placeFlap(target) {
   if (target === 'perf' && perforation && flaps.some(ff => ff.tpl)) { placeTplFlaps(); return; }
-  if (PH5 && (target === 'retract' || target === 'rest') && !placeFlap.one) {   // septoplastia: ambos colgajos a la vez
+  if (SEPT_ON && (target === 'retract' || target === 'rest') && !placeFlap.one) {   // septoplastia: ambos colgajos a la vez
     if (!flaps.length) { toast('Primero incidí y despegá los colgajos mucopericóndricos con la Freer.'); return; }
     placeFlap.one = true; for (const ff of flaps.slice()) { flaps.push(flaps.splice(flaps.indexOf(ff), 1)[0]); placeFlap(target); } placeFlap.one = false;
     toast(target === 'retract' ? 'Colgajos separados del esqueleto septal (como con el espéculo): ya podés resecar el espolón y el cartílago desviado.' : 'Colgajos reposicionados sobre el tabique' + (SEPT.done ? ', ahora recto.' : '.'), 5000); return;
@@ -4924,7 +4975,7 @@ function placeFlap(target) {
     if (target === 'retract') { to[i] = septX(y, WZi(z), f.sx) + f.sx * (y > 20 ? 3.0 : 4.2); to[i + 1] = y; to[i + 2] = z; continue; }
     if (target === 'skull') { to[i] = (z - f.cz) * 0.55; to[i + 1] = 31 + (y - f.cy) * 0.75; to[i + 2] = WZ(-84.2); }
     else if (target === 'perf') { to[i] = f.sx * 0.98; to[i + 1] = perforation.y + (y - f.cy); to[i + 2] = perforation.z + (z - f.cz); }
-    else { if (PH5) f.rest[i] = septX(y, WZi(z), f.sx) + f.sx * 0.06; to[i] = f.rest[i]; to[i + 1] = y; to[i + 2] = z; }
+    else { if (SEPT_ON) f.rest[i] = septX(y, WZi(z), f.sx) + f.sx * 0.06; to[i] = f.rest[i]; to[i + 1] = y; to[i + 2] = z; }
   }
   f.anim = { t: 0, from, to, target }; releaseFlap();
   if (placeFlap.one) return;
@@ -4977,7 +5028,7 @@ function updateFlaps(dt) {
           // choques simples: no atravesar el tabique (salvo por una ventana), el piso ni la pared lateral
           for (let v = 0; v < n; v++) {
             if (st[v] !== 1 || v === gv) continue; const i = v * 3, z = P[i + 2], y = P[i + 1];
-            if (PH5) { const sk = septSolidX(y, WZi(z), f.sx); if (f.sx * (P[i] - sk) < 0.9 && septValid(z, y) && !isCut(_fp.set(sk, y, z))) P[i] = sk + f.sx * 0.9; }
+            if (SEPT_ON) { const sk = septSolidX(y, WZi(z), f.sx); if (f.sx * (P[i] - sk) < 0.9 && septValid(z, y) && !isCut(_fp.set(sk, y, z))) P[i] = sk + f.sx * 0.9; }
             else if (f.sx * P[i] < 0.9 && septValid(z, y) && !isCut(_fp.set(0, y, z))) P[i] = f.sx * 0.9;
             if (y < 0.6 && z > -96) P[i + 1] = 0.6;
             if (z > -66 && Math.abs(P[i]) > 16.6) P[i] = Math.sign(P[i]) * 16.6;
@@ -5269,7 +5320,7 @@ document.querySelectorAll('#perfSel button').forEach(b => b.onclick = () => { if
 $('#btnRotSkull').onclick = () => rotateFlap('skull');
 $('#btnRotPerf').onclick = () => rotateFlap('perf');
 $('#btnRepos').onclick = () => placeFlap('rest');
-$('#btnRetract').onclick = () => placeFlap('retract'); if (PH5) $('#btnRetract').style.display = '';
+$('#btnRetract').onclick = () => placeFlap('retract'); if (SEPT_ON) $('#btnRetract').style.display = '';
 
 
 /* ============================== CIRUGÍA GUIADA ============================== */
@@ -5377,15 +5428,23 @@ const PROCS = {
     { t: 'Resecá el cartílago desviado', d: 'Con pinza, en la zona central, conservando una L de ~1 cm dorsal y caudal.', hl: 'septcart', tool: 'pinza', check: CUT('septcart', box(-0.5, 0.5, 6, 26, -26, -8), 0.3) }
   ], finish: () => (fracCut(['septcart'], box(-0.5, 0.5, 0, 48, -3, 6)) > 0.1 || fracCut(['septcart'], box(-0.5, 0.5, 36, 48, -30, 6)) > 0.1) ? '⚠ Comprometiste la L de soporte (dorsal o caudal): riesgo de nariz en silla de montar.' : 'L de soporte conservada ✓.' },
   septo5: { name: 'Septoplastia: desviación y espolón (fantoma 5)', only: 'ph5', guide: 'killian', steps: [
-    { t: 'Evaluá el tabique', d: 'Desviación en C hacia la fosa derecha y espolón condrovomeriano que toca el cornete inferior. Centrá la cruz sobre el espolón.', hl: 'spur', view: 0, tool: 'none', check: LOOK('spur') },
-    { t: 'Incisión de Killian / hemitransfixión', d: 'Con bisturí (o monopolar en corte), incisión vertical en la mucosa del lado derecho ~1 cm por detrás del borde caudal, siguiendo la guía.', hl: 'septum', view: 26, tool: 'scalpel', check: { fn: () => incisions.filter(q => q.x > skelX(q.y, WZi(q.z)) && Math.abs(q.z + 4) < 3).length > 25 } },
-    { t: 'Colgajo mucopericóndrico derecho', d: 'Con la Freer, por detrás de la incisión, despegá el mucopericondrio y el mucoperiostio del cartílago y del hueso, también sobre el espolón (≥ 70%).', hl: 'septum', tool: 'freer', check: { fn: () => flaps.some(f => f.sx > 0 && detFrac(f) >= 0.7) } },
-    { t: 'Condrotomía y colgajo izquierdo', d: 'Con el bisturí cortá el cartílago sobre la incisión (sin perforar la mucosa contralateral) y, por esa condrotomía, despegá con la Freer el colgajo del lado izquierdo (≥ 50%).', hl: 'septcart', tool: 'scalpel', check: { fn: () => flaps.some(f => f.sx < 0 && detFrac(f) >= 0.5) } },
-    { t: 'Separá los colgajos', d: 'Botón "Separar colgajos (espéculo)": queda expuesto el esqueleto septal entre ambos colgajos.', tool: 'freer', check: { fn: () => flaps.some(f => f.rotated === 'retract') } },
-    { t: 'Resecá el espolón', d: 'Con pinza cortante (o bisturí y pinza), resecá la cresta ósea/cartilaginosa hasta dejarla al ras.', hl: 'spur', tool: 'pinza', check: { fn: () => SEPT.done } },
-    { t: 'Resecá el cartílago desviado', d: 'Con bisturí o pinza, la zona central desviada, conservando la L de soporte (~1 cm dorsal y caudal).', hl: 'septcart', tool: 'pinza', check: { fn: () => SEPT.cartDone } },
-    { t: 'Reposicioná los colgajos', d: 'Botón "Reposicionar colgajo": la mucosa vuelve sobre el tabique, ahora recto. Podés fijarla con puntos transeptales (porta-agujas).', tool: 'freer', check: { fn: () => flaps.length > 0 && flaps.every(f => !f.rotated && !f.anim) } }
-  ], finish: () => (fracCut(['septcart'], box(-6, 6, 0, 48, -3, 6)) > 0.1 || fracCut(['septcart'], box(-6, 6, 36, 48, -30, 6)) > 0.1) ? '⚠ Comprometiste la L de soporte (dorsal o caudal): riesgo de nariz en silla de montar.' : 'L de soporte conservada ✓. Tabique recto y espolón resecado.' },
+    { t: 'Evaluá el tabique', d: 'Desviación en C hacia la fosa derecha y espolón condrovomeriano que toca el cornete inferior. Centrá la cruz sobre el espolón.', hl: 'spur', view: 0, tool: 'none', check: LOOK('spur'),
+      goal: 'Reconocer la desviación en C y el espolón condrovomeriano antes de tocar nada.', margin: 'Cornete inferior y piso: el espolón no debe tocarlos al resecarlo.', why: 'El espolón es la cresta que choca con el cornete inferior; saber dónde termina evita resecar de más.' },
+    { t: 'Incisión de Killian / hemitransfixión', d: 'Con bisturí (o monopolar en corte), incisión vertical en la mucosa del lado derecho ~1 cm por detrás del borde caudal, siguiendo la guía.', hl: 'septum', view: 26, tool: 'scalpel', check: { fn: () => incisions.filter(q => q.x > skelX(q.y, WZi(q.z)) && Math.abs(q.z + 4) < 3).length > 25 },
+      goal: 'Incidir sólo la mucosa, por detrás del borde caudal.', margin: 'Dejá al menos 1 cm de L entre la incisión y el borde caudal.', why: 'La incisión es el acceso. Si cae sobre la L, el cartílago pierde el apoyo caudal que hay que conservar.' },
+    { t: 'Colgajo mucopericóndrico derecho', d: 'Con la Freer, por detrás de la incisión, despegá el mucopericondrio y el mucoperiostio del cartílago y del hueso, también sobre el espolón (≥ 70%).', hl: 'septum', tool: 'freer', check: { fn: () => flaps.some(f => f.sx > 0 && detFrac(f) >= 0.7) },
+      goal: 'Elevar el colgajo por el plano subpericóndrico hasta ver el cartílago y el espolón.', margin: 'La Freer dentro del área incidida; no tirar del borde caudal sin incidir.', why: 'Por el plano correcto el pericondrio sale entero, como una lámina de ~0,8 mm. Si el borde caudal no está incidido, el colgajo se desgarra.' },
+    { t: 'Condrotomía y colgajo izquierdo', d: 'Con el bisturí cortá el cartílago sobre la incisión (sin perforar la mucosa contralateral) y, por esa condrotomía, despegá con la Freer el colgajo del lado izquierdo (≥ 50%).', hl: 'septcart', tool: 'scalpel', check: { fn: () => flaps.some(f => f.sx < 0 && detFrac(f) >= 0.5) },
+      goal: 'Cruzar el cartílago y elevar la mucosa de la fosa izquierda.', margin: 'Condrotomía a ≥ 1 cm del borde dorsal y del caudal.', why: 'La condrotomía es el único pasaje a la fosa contraria. Si el filo sigue hacia la mucosa izquierda, hay perforación.' },
+    { t: 'Separá los colgajos', d: 'Botón "Separar colgajos (espéculo)": queda expuesto el esqueleto septal entre ambos colgajos.', tool: 'freer', check: { fn: () => flaps.some(f => f.rotated === 'retract') },
+      goal: 'Exponer el espolón y el cartílago desviado entre los dos colgajos.', margin: 'Colgajos separados sin tracción sobre el borde caudal.', why: 'Sin los colgajos separados no se ve el esqueleto que se va a resecar.' },
+    { t: 'Resecá el espolón', d: 'Con pinza cortante (o bisturí y pinza), resecá la cresta ósea/cartilaginosa hasta dejarla al ras.', hl: 'spur', tool: 'pinza', check: { fn: () => SEPT.done },
+      goal: 'Resecar la cresta al ras del piso, sin tocar el cornete inferior.', margin: 'Piso nasal y cornete inferior: no pasar de ahí.', why: 'El espolón contacta el cornete inferior y obstruye la fosa a ese nivel.' },
+    { t: 'Resecá el cartílago desviado', d: 'Con bisturí o pinza, la zona central desviada, conservando la L de soporte (~1 cm dorsal y caudal).', hl: 'septcart', tool: 'pinza', check: { fn: () => SEPT.cartDone },
+      goal: 'Enderezar el tabique resecando sólo la parte desviada.', margin: '≥ 1 cm dorsal y caudal intactos.', why: 'La desviación central se corrige resecando; la L sostiene la punta y no se toca.' },
+    { t: 'Reposicioná los colgajos', d: 'Botón "Reposicionar colgajo": la mucosa vuelve sobre el tabique, ahora recto. Podés fijarla con puntos transeptales (porta-agujas).', tool: 'freer', check: { fn: () => flaps.length > 0 && flaps.every(f => !f.rotated && !f.anim) },
+      goal: 'Devolver la mucosa sobre el cartílago reducido, sin tensión.', margin: 'Sin tensión sobre el borde caudal.', why: 'Si la mucosa queda tirante sobre el tabique reducido, se separa en el posoperatorio.' }
+  ], finish: () => septChecklist(SEPT_API, { bilateral: false, cart: false }) },
   poli: { name: 'Poliposis: polipectomía y CENS', only: 'ph6', guide: 'none', steps: [
     { t: 'Evaluá la poliposis', d: 'Pólipos que salen del meato medio por debajo del cornete medio (Meltzer 3). Centrá la cruz sobre un pólipo.', hl: 'polyp', view: 1, tool: 'none', check: LOOK('polyp') },
     { t: 'Meato medio', d: 'Shaver sobre los pólipos (sólo pólipos y mucosa, no corta hueso) hasta liberar el meato medio. Aspira la sangre al mismo tiempo.', hl: 'polyp', view: 1, tool: 'shaver', check: { fn: () => polyps.filter(p => p.reg === 'mm').every(p => p.gone || p.s < 0.3) } },
@@ -5483,6 +5542,8 @@ function perfFinish() {
   return `Cobertura de la perforación: ${Math.round(c * 100)}% · Puntos: ${state.stitches} · ${f && f.ped ? 'Pedículo conservado ✓' : '⚠ Pedículo comprometido'}` +
     '<br>El área dadora queda cruenta y reepiteliza. Si falta soporte osteocartilaginoso se suma un injerto de interposición (cartílago auricular o fascia temporal). Láminas de silicona 2–3 semanas.';
 }
+const SEPT_API = { SEPT, LOOK, CUT, box, flaps: () => flaps, incisions: () => incisions, detFrac: f => detFrac(f), fracCut: (k, b, s) => fracCut(k, b, s), stitches: () => state.stitches, skelX, WZi };
+Object.assign(PROCS, { septo8: makeF8Proc(SEPT_API) });
 Object.assign(PROCS, {
   perf_adv: { name: 'Perforación pequeña · avance bipediculado (Alobid)', guide: 'perf', after: () => makePerforation('small'), steps: perfSteps('adv'), finish: perfFinish },
   perf_aea: { name: 'Perforación mediana · colgajo de etmoidal anterior (Alobid)', guide: 'perf', after: () => makePerforation('mid'), steps: perfSteps('aea'), finish: perfFinish },
@@ -5491,8 +5552,8 @@ Object.assign(PROCS, {
   perf_rod: { name: 'Perforación grande anterior · racket-on-donut (Alobid)', guide: 'perf', after: () => makePerforation('antL'), steps: perfSteps('rod'), finish: perfFinish },
   perf_plnw: { name: 'Perforación grande · colgajo de pared lateral (Alobid)', guide: 'perf', after: () => makePerforation('largeL'), steps: perfSteps('plnw'), finish: perfFinish }
 });
-$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
-if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH6) $('#procSel').value = 'poli';
+$('#procSel').innerHTML = Object.entries(PROCS).filter(([k, v]) => !v.only || (v.only === 'ph3' && PH3) || (v.only === 'ph5' && PH5) || (v.only === 'ph6' && PH6) || (v.only === 'ph8' && PH8)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+if (PH3) $('#procSel').value = 'jna'; if (PH5) $('#procSel').value = 'septo5'; if (PH8) $('#procSel').value = 'septo8'; if (PH6) $('#procSel').value = 'poli';
 const G = { on: false, proc: null, i: 0, t0: 0, hold: 0, wait: 0, done: false, chk: 0 };
 // anillo naranja que señala la estructura objetivo
 const hl = new THREE.Group(); anatomy.add(hl);
@@ -5518,11 +5579,12 @@ function renderCard() {
     const t = (performance.now() - G.t0) / 1000;
     $('#gStep').textContent = '✔ Procedimiento completado';
     $('#gText').innerHTML = `Tiempo: ${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')} · Complicaciones: ${state.comps.length}${state.comps.length ? ' (' + state.comps.slice(0, 4).join('; ') + ')' : ''}${G.proc.finish ? '<br>' + G.proc.finish() : ''}`;
-    $('#gFill').style.width = '100%'; $('#gView').textContent = 'Repetir'; $('#gSkip').style.display = 'none';
+    $('#gWhy').innerHTML = ''; $('#gFill').style.width = '100%'; $('#gView').textContent = 'Repetir'; $('#gSkip').style.display = 'none';
   } else {
     const st = G.proc.steps[G.i];
     $('#gStep').textContent = `Paso ${G.i + 1}/${n}: ${st.t}`;
     $('#gText').textContent = st.d;
+    $('#gWhy').innerHTML = [st.goal && '<b>Objetivo:</b> ' + st.goal, st.margin && '<b>Margen:</b> ' + st.margin, st.why && '<b>Por qué:</b> ' + st.why].filter(Boolean).join('<br>');
     $('#gFill').style.width = (G.i / n * 100) + '%'; $('#gView').textContent = 'Ir a la vista'; $('#gSkip').style.display = '';
   }
 }
@@ -6068,6 +6130,7 @@ let last = performance.now(), frameN = 0;
 placeAnatomy();
 goTo(TOUR[0]); state.anim.t = 1;
 if (PH3) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 3 (angiofibroma)'; setTimeout(() => toast('Fantoma 3: angiofibroma juvenil nasofaríngeo derecho. Ocupa la fosa nasal posterior, pasa por el foramen esfenopalatino a la fosa pterigopalatina e invade el basiesfenoides. Hacé la resección en Cirugía guiada.', 9000), 600); }
+if (PH8) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Septum en L'; setTimeout(() => toast('Fantoma 8: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Seguí la septoplastia guiada: identificá la L y la cresta, respetá 1 cm de pilar caudal y fijá la L al final.', 10000), 800); }
 if (PH5) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Septum desviado'; setTimeout(() => toast('Septum desviado: desviación en C hacia la fosa derecha y espolón condrovomeriano que toca el cornete inferior. Septoplastia: incisión con bisturí, colgajos mucopericóndricos con Freer de ambos lados, separar, resecar espolón y cartílago desviado, reposicionar. Seguila en Cirugía guiada.', 10000), 800); }
 if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Poliposis nasosinusal'; setTimeout(() => toast('Poliposis nasosinusal: pólipos en el meato medio, el receso frontal, el etmoides anterior y posterior, la hendidura olfatoria y el receso esfenoetmoidal. Usá el shaver (sólo tejido blando), la pinza cortante o la de agarre. Base: Fantoma Human Atlas.', 10000), 800); }
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }

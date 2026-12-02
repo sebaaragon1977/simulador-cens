@@ -146,7 +146,7 @@
   <div class="grp"><label>Fosa nasal</label>
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
-    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ct">TC del paciente</button></div>
+    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ct">TC del paciente</button></div>
     <div id="ctBox" style="display:none">
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -851,7 +851,11 @@ const PH4 = new URLSearchParams(location.search).get('fantoma') === '4';
 const PH5 = new URLSearchParams(location.search).get('fantoma') === '5';   // septum desviado con espolón (septoplastia)
 const PH6 = new URLSearchParams(location.search).get('fantoma') === '6';   // poliposis nasosinusal (base Human Atlas)
 const PH7 = new URLSearchParams(location.search).get('fantoma') === '7';   // TC real (CT-SCOPE P13) con referencias, atlas y cornetes afinados
-const HAB = PH4 || PH6;   // fantomas con la órbita y la base de cráneo de Z-Anatomy
+const PH9 = new URLSearchParams(location.search).get('fantoma') === '9';   // variantes de la vía de drenaje (concha bullosa, Haller, Onodi) sobre la base Human Atlas
+const DIF = new URLSearchParams(location.search).get('dif') === 'basico' ? { name: 'básico', keep: 0.5, bleed: 0.5 } : { name: 'intermedio', keep: 1, bleed: 1 };   // dificultad de la poliposis (fantoma 6): cuántos pólipos y cuánto sangran
+const HAB = PH4 || PH6 || PH9;   // fantomas con la órbita y la base de cráneo de Z-Anatomy
+// Contraste hueso/mucosa en los fantomas de senos (6 y 9): el hueso más claro y marfil, la mucosa algo menos saturada, así los bordes óseos se leen en la cámara
+if (PH6 || PH9) { M.bone.color.set('#efdcc6'); M.lamina.color.set('#f2e0ca'); M.boneN.color.set('#ead3bc'); M.muc.color.set('#c97068'); M.mucC.color.set('#c97068'); }
 const HA = HAB ? {"GLOBE_C":[35.66,40.42,-25.14],"GLOBE_R":12.69,"MRECT":[[20.9,35.37,-73.71],[20.9,34.38,-70.32],[20.9,33.43,-66.53],[21.94,41.64,-49.14],[22.64,43.13,-39.9],[22.38,42.23,-33.55],[22.25,41.09,-29.62],[22.7,38.92,-25.42],[25.46,35.84,-20.76],[26.85,36.78,-18.41]],"IRECT":[[20.9,33.49,-75.89],[21.95,31.43,-72.7],[21.87,27.1,-66.9],[23.17,29.27,-57.68],[25.55,33.76,-43.11],[26.81,32.01,-38.79],[29.45,29.13,-32.41],[32.82,27.9,-27.58],[36.85,27.95,-23.45],[39.72,30.52,-19.86]],"SRECT":[[21.37,38.63,-74.14],[25.18,37.42,-69.51],[27.42,36.93,-66.48],[28.79,41.4,-58.31],[32.85,50.6,-43.71],[35.31,51.52,-35.3],[36.29,52.04,-33.79],[38.63,52.56,-26.93],[39.86,50.94,-22.03],[39.64,48.36,-18.35]],"LRECT":[[23.08,37.24,-75.23],[25.83,36.41,-71.7],[29.59,35.77,-68.17],[35.54,42.29,-51.66],[39.46,46.54,-42.75],[41.76,45.47,-38.42],[46.27,44.35,-33.82],[47.71,43.16,-30.05],[47.68,41.07,-24.29],[46.13,38.67,-21.01]],"SOBL":[[20.0,35.92,-72.67],[20.0,36.48,-67.16],[20.0,50.92,-44.11],[20.44,52.16,-33.6],[21.44,54.63,-23.63],[21.07,55.27,-14.88],[27.09,53.14,-21.3],[32.33,52.36,-26.42],[39.1,50.74,-31.53],[42.32,45.79,-35.87]],"OPTORB":[[34.83,43.01,-30.33],[33.83,43.26,-36.02],[32.29,44.02,-42.01],[30.38,42.66,-47.75],[28.72,38.85,-53.94],[26.79,35.23,-62.33],[23.88,34.74,-68.12]],"OPTIC":[[23.88,34.74,-68.12],[18.36,38.07,-74.96],[13.21,41.32,-82.1],[6.59,44.24,-88.0]],"CAROTID":[[28.82,5.15,-108.7],[27.37,9.97,-106.47],[24.74,12.72,-102.39],[22.57,14.52,-97.48],[20.8,16.3,-92.39],[19.21,18.64,-87.52],[18.38,22.95,-84.07],[18.74,28.45,-82.94],[17.83,33.94,-83.17],[15.37,38.63,-85.03]],"BASILAR":[[0.0,15.39,-109.93],[0.0,25.43,-102.89],[0.0,37.2,-99.4]]} : null;
 /* Fantoma 5: desviación septal en C hacia la fosa derecha + espolón en la unión condrovomeriana (cresta posteroinferior oblicua)
    Coordenadas de diseño: x lateral de la fosa derecha. SEPT.k (desviación) y SEPT.spur (espolón) bajan a 0 cuando se corrigen. */
@@ -1232,10 +1236,17 @@ if (PH5) {
 const polyps = [];
 const POLY_REG = { mm: 'Meato medio', fr: 'Receso frontal', ea: 'Etmoides anterior', ep: 'Etmoides posterior', olf: 'Hendidura olfatoria', ser: 'Receso esfenoetmoidal' };
 if (PH6) {
-  const pmA = mat('#efe2cf', { rough: 0.2, bump: 0.35 }), pmB = mat('#f3d9cf', { rough: 0.22, bump: 0.35 }), pmC = mat('#e6e0cf', { rough: 0.18, bump: 0.35 });
-  for (const m of [pmA, pmB, pmC]) { m.vertexColors = true; m.clearcoat = 1; m.clearcoatRoughness = 0.05; m.sheen = 0.35; m.sheenColor.set('#ffd2c4'); m.emissive.set('#3a1d16'); m.emissiveIntensity = 0.1; m.color.multiplyScalar(0.72); }
+  // tres aspectos: pálido gris-amarillento (edema laxo, más translúcido), eritematoso (rosado y más vascularizado) y mixto
+  const pmA = mat('#e3dcc0', { rough: 0.2, bump: 0.35 }), pmB = mat('#e2a396', { rough: 0.24, bump: 0.35 }), pmC = mat('#dcc3a8', { rough: 0.2, bump: 0.35 });
+  for (const m of [pmA, pmB, pmC]) { m.vertexColors = true; m.clearcoat = 1; m.clearcoatRoughness = 0.05; m.sheen = 0.45; m.emissiveIntensity = 0.14; m.color.multiplyScalar(0.8); }
+  pmA.sheenColor.set('#fff6d6'); pmA.emissive.set('#2c2a14');   // luz que atraviesa el pólipo: brillo cálido en los bordes
+  pmB.sheenColor.set('#ff8a7a'); pmB.emissive.set('#3c130d');   // rojo intenso y húmedo
+  pmC.sheenColor.set('#ffd2c4'); pmC.emissive.set('#33190f');
   const PM = [pmA, pmB, pmC];
+  // lecho de pólipo: mucosa edematosa pálida que queda alrededor del pedículo (se oculta al resecar el pólipo)
+  const edemaMat = mat('#f0e4d6', { rough: 0.32, bump: 0.2 }), edemaGeo = new THREE.SphereGeometry(1, 16, 10);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let seedB = 99; const rndB = () => (seedB = (seedB * 16807) % 2147483647) / 2147483647;   // semilla aparte para decidir qué pólipos se omiten en "básico" (siempre el mismo reparto)
   anatomy.updateMatrixWorld(true);
   const rc = new THREE.Raycaster(), tgt = meshes.filter(m => m.isMesh && !['septcart', 'septbone'].includes(m.userData.key));
   const castL = (o, d, far) => {   // rayo en coordenadas de la anatomía
@@ -1244,17 +1255,26 @@ if (PH6) {
     return h ? anatomy.worldToLocal(h.point.clone()) : null;
   };
   function makePolyp(base, gdir, L, R, reg, mat) {
+    if (DIF.keep < 1 && rndB() > DIF.keep) return null;   // "básico": menos pólipos
     const g = new THREE.SphereGeometry(1, 26, 18), pa = g.attributes.position, ph = rnd() * 10, fl = 0.8 + 0.35 * rnd();
+    // color por vértice: tinte propio de cada pólipo más variación suave (brillo y zonas más rojas), sin costo extra de material
+    const tint = 0.9 + 0.1 * rnd(), col = new Float32Array(pa.count * 3);
     for (let i = 0; i < pa.count; i++) {
       const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), t = (y + 1) / 2;   // t: 0 pedículo, 1 extremo libre
       const rad = (0.28 + 0.72 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)), 0.55)) * (1 + 0.09 * Math.sin(6 * x + ph) * Math.cos(5 * z + 2 * y));
       pa.setXYZ(i, x * R * rad, t * L, z * R * rad * fl);
+      const v = tint * (0.96 + 0.04 * Math.sin(7 * x + 3 * z + ph));
+      col[i * 3] = v; col[i * 3 + 1] = v * (0.97 + 0.03 * Math.cos(4 * y + ph)); col[i * 3 + 2] = v * 0.95;
     }
-    g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pa.count * 3).fill(1), 3));
+    g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, mat); m.position.copy(base); m.quaternion.setFromUnitVectors(V(0, 1, 0), gdir.clone().normalize());
     m.userData = { key: 'polyp' }; anatomy.add(m); meshes.push(m);
-    const p = { mesh: m, base: base.clone(), dir: gdir.clone().normalize(), L, R, s: 1, reg, bled: false, gone: false };
-    m.userData.polyp = p; polyps.push(p); return p;
+    // lecho edematoso: un manguito de mucosa pálida, algo más ancho que el pedículo, apoyado en la pared
+    const collar = new THREE.Mesh(edemaGeo, edemaMat);
+    collar.scale.set(R * 1.7, R * 0.42, R * 1.7); collar.position.copy(base).addScaledVector(gdir.clone().normalize(), -0.1);
+    collar.quaternion.copy(m.quaternion); collar.userData = { key: 'polybed' }; anatomy.add(collar); meshes.push(collar);
+    const p = { mesh: m, base: base.clone(), dir: gdir.clone().normalize(), L, R, s: 1, reg, bled: false, gone: false, collar };
+    m.userData.polyp = p; collar.userData.owner = p; polyps.push(p); return p;
   }
   const down = V(0, -1, 0);
   // meato medio: desde el aire medial al cornete medio hacia la unciforme, la bulla y la pared lateral
@@ -1292,10 +1312,11 @@ if (PH6) {
 function polypApply(p) { p.mesh.scale.setScalar(Math.max(0.001, p.s)); }
 function polypRemove(p) {
   p.gone = true; p.mesh.visible = false; const k = meshes.indexOf(p.mesh); if (k >= 0) meshes.splice(k, 1);
+  if (p.collar) { p.collar.visible = false; const c = meshes.indexOf(p.collar); if (c >= 0) meshes.splice(c, 1); }
   const left = polyps.filter(q => !q.gone && q.reg === p.reg).length;
   if (!left) toast('✔ ' + POLY_REG[p.reg] + ': sin pólipos.', 3500);
 }
-function polypBleed(p, rate) { if (p.bled && rate < 1) return; p.bled = true; addBleed('pol' + polyps.indexOf(p), 'Lecho de pólipo', p.base.clone(), rate, rate < 1 ? 4 : 8); }
+function polypBleed(p, rate) { if (p.bled && rate < 1) return; p.bled = true; rate *= DIF.bleed; addBleed('pol' + polyps.indexOf(p), 'Lecho de pólipo', p.base.clone(), rate, rate < 1 ? 4 : 8); }   // "básico": el lecho sangra la mitad
 /* Shaver sobre pólipos: la ventana aspira el tejido (se estira hacia la hoja), la cuchilla muerde un bocado del tamaño de la
    ventana (cráter de estroma crudo, rojo) y los trocitos se van por la cánula. Cuando un anillo del pólipo queda cortado,
    el segmento libre se desprende y se aspira entero; si el corte llega al pedículo, el pólipo sale completo. */
@@ -1330,7 +1351,7 @@ function polypShave(mesh, dt) {
   if (!n) return;
   col.needsUpdate = true; haptic(0.16, 14); SND.cutHit = now; state.bites++;
   for (let k = 0; k < Math.min(4, 1 + (n >> 3)); k++) spawnFrag(mesh.localToWorld(_c.clone()));
-  if (Math.random() < 0.35) polypBleed(p, 0.6);
+  if (Math.random() < 0.35 * DIF.bleed) polypBleed(p, 0.6);
   // ¿quedó cortado algún anillo? → el segmento distal se desprende y se aspira
   let cut = -1, eaten = 0, live = 0;
   for (let r = p.top; r < PNR; r++) { let e = 0; for (let j = 0; j < PROW; j++) e += p.eat[r * PROW + j]; eaten += e; live += PROW; if (r > p.top && e >= PROW * 0.4) cut = r; }
@@ -3865,12 +3886,12 @@ function setModel(m) {
   resetCuts(); setXray(state.xray); placeAnatomy(); lookKey = '__';
   if (m === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 }
-function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#model button').forEach(b => b.onclick = () => {
   if (b.dataset.v === 'ph1') { location.href = 'basico.html'; return; }
   if (b.dataset.v === 'ct') { $('#ctBox').style.display = 'block'; if (CT.mesh) setModel('ct'); else segOn('model', 'ct'); }
   else if (b.dataset.v === 'ph7' && PH7) { if (CT.mesh) setModel('ct'); }
-  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
+  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph9: '9' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph9: '9' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
   else setModel('generic');
 });
 $('#btnFolder').onclick = () => $('#inFolder').click();
@@ -4028,7 +4049,7 @@ function closestOnPoly(p, pts) {
 function addBleed(id, name, p, rate, max, jet, hard) {   // jet: {k fuerza, dir, o origen} = chorro arterial pulsátil; hard: segundos de bipolar para cerrarlo
   if (bleeds.find(b => b.id === id && b.active)) return;
   if (bleeds.length >= FX_MAXB) bleeds.shift();
-  bleeds.push({ id, name, p: p.clone(), r: 1.5, rate, max, active: true, coag: 0, jet: jet ? { k: jet.k, dir: jet.dir ? jet.dir.clone() : null, o: (jet.o || p).clone() } : null, hard: hard || 0 });
+  bleeds.push({ id, name, p: p.clone(), r: 1.5, rate, max, active: true, coag: 0, tint: Math.random(), jet: jet ? { k: jet.k, dir: jet.dir ? jet.dir.clone() : null, o: (jet.o || p).clone() } : null, hard: hard || 0 });
 }
 function addBurn(p, r) {
   fxU.uBurn.value[burnIdx].set(p.x, p.y, p.z, r);
@@ -4045,7 +4066,8 @@ function resetFx() {
 // partículas: gotas de sangre (chorro pulsátil) y humo de cauterio, en coordenadas de la anatomía
 const fxGroup = new THREE.Group(); anatomy.add(fxGroup);
 const NDROP = 160, NSMOKE = 60;
-const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: 0x5a0006, roughness: 0.15 }), NDROP);
+const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 }), NDROP);
+const BLOOD_TINTS = [new THREE.Color('#5a0006'), new THREE.Color('#7e0a12'), new THREE.Color('#8a3a33')];   // sangre venosa oscura, arterial brillante y diluida (color por gota)
 const smokeMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd9d4cc, transparent: true, opacity: 0.16, depthWrite: false }), NSMOKE);
 dropMesh.frustumCulled = smokeMesh.frustumCulled = false;
 fxGroup.add(dropMesh, smokeMesh);
@@ -4055,7 +4077,7 @@ let dropI = 0, smokeI = 0;
 const _m4 = new THREE.Matrix4(), _s3 = new THREE.Vector3();
 function spawnDrop(b, camL) {
   const d = drops[dropI = (dropI + 1) % NDROP];
-  d.p.copy(b.p);
+  d.p.copy(b.p); d.col = BLOOD_TINTS[Math.min(2, ((b.tint || 0) * 3) | 0)];
   const toCam = camL.clone().sub(b.p).normalize();
   d.v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(9).addScaledVector(toCam, 4 + Math.random() * 6);
   d.life = 0.7 + Math.random() * 0.5;
@@ -4209,9 +4231,10 @@ function updateBleeds(dt) {
     if (d.life <= 0) continue;
     d.life -= dt; d.v.y -= 45 * dt; d.p.addScaledVector(d.v, dt);
     if (d.p.distanceTo(camL) < 3) { d.life = 0; continue; }
-    _m4.makeScale(1, 1, 1).setPosition(d.p); dropMesh.setMatrixAt(n++, _m4);
+    _m4.makeScale(1, 1, 1).setPosition(d.p); dropMesh.setMatrixAt(n, _m4); if (d.col) dropMesh.setColorAt(n, d.col); n++;
   }
   dropMesh.count = n; dropMesh.instanceMatrix.needsUpdate = true;
+  if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
   for (let i = nCore; i < jetCores.length; i++) jetCores[i].visible = false;
   n = 0;
   for (const d of jets) {
@@ -4482,6 +4505,7 @@ function shaverAct(lp, dt) {
   suctionOn = true; suctionTipL.copy(lp);
   const h = contactHit(), k = h ? h.object.userData.key : null, now = performance.now();
   if (k === 'polyp') { polypShave(h.object, dt); return; }
+  if (k === 'polybed' && h.object.userData.owner && !h.object.userData.owner.gone) { polypShave(h.object.userData.owner.mesh, dt); return; }   // el manguito edematoso es la base del pólipo: se reseca con él
   if (k === 'flap') return;
   if (k === 'hernia' || k === 'orbfat' || k === 'mrect') {
     reportDanger({ id: 'shavorb', msg: '¡Microdebridador en la órbita! Aspira y secciona la grasa y puede tomar el recto medial: diplopía grave. Retirá el shaver.', bad: 3 });
@@ -5387,14 +5411,18 @@ const PROCS = {
     { t: 'Reposicioná los colgajos', d: 'Botón "Reposicionar colgajo": la mucosa vuelve sobre el tabique, ahora recto. Podés fijarla con puntos transeptales (porta-agujas).', tool: 'freer', check: { fn: () => flaps.length > 0 && flaps.every(f => !f.rotated && !f.anim) } }
   ], finish: () => (fracCut(['septcart'], box(-6, 6, 0, 48, -3, 6)) > 0.1 || fracCut(['septcart'], box(-6, 6, 36, 48, -30, 6)) > 0.1) ? '⚠ Comprometiste la L de soporte (dorsal o caudal): riesgo de nariz en silla de montar.' : 'L de soporte conservada ✓. Tabique recto y espolón resecado.' },
   poli: { name: 'Poliposis: polipectomía y CENS', only: 'ph6', guide: 'none', steps: [
-    { t: 'Evaluá la poliposis', d: 'Pólipos que salen del meato medio por debajo del cornete medio (Meltzer 3). Centrá la cruz sobre un pólipo.', hl: 'polyp', view: 1, tool: 'none', check: LOOK('polyp') },
-    { t: 'Meato medio', d: 'Shaver sobre los pólipos (sólo pólipos y mucosa, no corta hueso) hasta liberar el meato medio. Aspira la sangre al mismo tiempo.', hl: 'polyp', view: 1, tool: 'shaver', check: { fn: () => polyps.filter(p => p.reg === 'mm').every(p => p.gone || p.s < 0.3) } },
-    { t: 'Uncinectomía y antrostomía', d: 'Con pinza retrógrada y cortante abrí la unciforme y el ostium maxilar.', hl: 'unc', view: 2, tool: 'retro', check: CUT('unc', box(9, 16, 14, 30, -36, -18), 0.3) },
-    { t: 'Etmoides anterior', d: 'Abrí la bulla y las celdas anteriores con pinza; adentro hay pólipos: sacalos con shaver.', hl: 'bulla', view: 4, tool: 'pinza', check: { fn: () => polyps.filter(p => p.reg === 'ea').filter(p => !p.gone).length <= 2 } },
-    { t: 'Receso frontal', d: 'Óptica de 45–70°: resecá los pólipos del receso frontal sin denudar el hueso del ostium.', hl: 'frontost', view: 6, tool: 'shaver', check: { fn: () => polyps.filter(p => p.reg === 'fr').every(p => p.gone) } },
-    { t: 'Etmoides posterior', d: 'Atravesá la lamela basal y limpiá las celdas posteriores (cuidado con la base de cráneo y la papirácea).', hl: 'postcell', view: 7, tool: 'pinza', check: { fn: () => polyps.filter(p => p.reg === 'ep').filter(p => !p.gone).length <= 1 } },
-    { t: 'Hemostasia y control', d: 'Coagulá con bipolar los puntos que sangran y aspirá.', tool: 'bipolar', check: { fn: () => !bleeds.some(b => b.active) } }
-  ], finish: () => { const g = polyps.filter(p => p.gone).length; return `Pólipos resecados: ${g} de ${polyps.length}.`; } },
+    // orden quirúrgico: meato medio → unciforme → bulla → infundíbulo / receso frontal → etmoides anterior → posterior → receso esfenoetmoidal.
+    // Cada paso dice el objetivo (por qué) antes del gesto (qué hacer). Los controles de pólipos usan el mismo estado que el resto de la poliposis.
+    { t: 'Evaluá la poliposis', d: 'Objetivo: ver cuánto ocupan los pólipos el meato medio antes de tocar nada. Son pólipos que salen por debajo del cornete medio (Meltzer 3). Centrá la cruz sobre uno.', hl: 'polyp', view: 1, tool: 'none', check: LOOK('polyp') },
+    { t: 'Meato medio', d: 'Objetivo: liberar el meato medio y la hendidura olfatoria para ver la unciforme. Shaver sobre los pólipos (sólo pólipos y mucosa, no corta hueso). Aspira la sangre al mismo tiempo.', hl: 'polyp', view: 1, tool: 'shaver', check: { fn: () => polyps.filter(p => (p.reg === 'mm' || p.reg === 'olf') && !p.gone).every(p => p.s < 0.3) } },
+    { t: 'Uncinectomía', d: 'Objetivo: abrir la unciforme para llegar a la bulla y al ostium maxilar. Con pinza retrógrada y cortante, de arriba hacia abajo. Detrás de ella queda el ostium maxilar: no lo agrandes hacia anterior.', hl: 'unc', view: 2, tool: 'retro', check: CUT('unc', box(9, 16, 14, 30, -36, -18), 0.3) },
+    { t: 'Bulla etmoidal', d: 'Objetivo: abrir la bulla para ver el infundíbulo y las celdas anteriores. Resecá su cara medial e inferior con pinza. Sus restos laterales llegan a la lámina papirácea: cuidado con la órbita.', hl: 'bulla', view: 4, tool: 'pinza', check: CUT('bulla', null, 0.45, 1) },
+    { t: 'Infundíbulo y receso frontal', d: 'Objetivo: dejar libres el infundíbulo y el ostium frontal. Óptica de 45–70°: shaver sobre los pólipos del receso frontal sin denudar el hueso del ostium.', hl: 'frontost', view: 6, tool: 'shaver', check: { fn: () => polyps.filter(p => p.reg === 'fr').every(p => p.gone) } },
+    { t: 'Etmoides anterior', d: 'Objetivo: abrir las celdas anteriores hasta la base de cráneo sin llegar a la fóvea. Pinza para abrir las celdas; adentro hay pólipos: sacalos con shaver.', hl: 'bulla', view: 4, tool: 'pinza', check: { fn: () => polyps.filter(p => p.reg === 'ea').filter(p => !p.gone).length <= 2 } },
+    { t: 'Etmoides posterior', d: 'Objetivo: atravesar la lamela basal y limpiar las celdas posteriores hasta el seno esfenoidal. Cuidado con la papirácea (órbita) y con la base de cráneo.', hl: 'postcell', view: 7, tool: 'pinza', check: { fn: () => polyps.filter(p => p.reg === 'ep').filter(p => !p.gone).length <= 1 } },
+    { t: 'Receso esfenoetmoidal', d: 'Objetivo: limpiar el receso hasta el ostium del seno esfenoidal, que es la referencia para no pasar al seno. Shaver sobre los pólipos de la zona.', hl: 'sphost', view: 8, tool: 'shaver', check: { fn: () => polyps.filter(p => p.reg === 'ser').every(p => p.gone) } },
+    { t: 'Hemostasia y control', d: 'Objetivo: dejar el campo seco antes de cerrar. Coagulá con bipolar los puntos que sangran y aspirá.', tool: 'bipolar', check: { fn: () => !bleeds.some(b => b.active) } }
+  ], finish: () => { const g = polyps.filter(p => p.gone).length; return `Dificultad ${DIF.name}. Pólipos resecados: ${g} de ${polyps.length}.`; } },
   hadad: { name: 'Colgajo nasoseptal de Hadad', guide: 'hadad', steps: [
     { t: 'Incisión superior', d: 'Monopolar en corte, 1–1,5 cm por debajo del techo, desde el nivel del ostium esfenoidal hacia adelante (guía verde).', hl: 'septum', view: 25, tool: 'monopolar', mono: 'cut', check: { fn: () => guideCov(0) >= 0.75 } },
     { t: 'Incisión anterior', d: 'Vertical, del extremo anterior de la superior hasta el piso.', check: { fn: () => guideCov(1) >= 0.75 } },
@@ -6073,6 +6101,19 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH7) { $('h1').textContent = 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); setTimeout(f7Load, 300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
+/* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----
+   Cada módulo recibe CENS_CTX en init() y registra sus funciones por cuadro en CENS_FRAME. */
+const CENS_FRAME = [];
+const CENS_CTX = {
+  THREE, V, M, INFO, PROCS, DANGERS, ANCHORS, OPTIC, CAROTID, KEYV, G, polyps, bleeds, meshes, state, LOOK, CUT, box, WZ, WZi, distPoly, fracCut, DIF,
+  add, quad, ellipsoid, tube, anatomy, $, toast, segOn, setModel, startProc, goTo: v => goTo(viewOf(v)), reportDanger, toolContactLocal, frame: CENS_FRAME,
+  get lookKey() { return lookKey; }, get using() { return using; }, get tool() { return state.tool; }, get model() { return state.model; },
+  camL: () => anatomy.worldToLocal(endoCam.position.clone()),
+  camFwdL: () => { const c = endoCam.position.clone(), d = V(0, 0, -1).applyQuaternion(endoCam.quaternion); return anatomy.worldToLocal(c.clone().add(d)).sub(anatomy.worldToLocal(c)).normalize(); },
+  rebuildKeys() { for (const k in KEYV) delete KEYV[k]; for (const m of meshes) { const k = m.userData.key; if (!k) continue; (KEYV[k] = KEYV[k] || []).push(m.geometry.attributes.position.array); } }
+};
+if (PH6) import('./fantomas/poliposis-guia.js').then(m => m.init(CENS_CTX)).catch(e => { console.error(e); toast('No se pudo cargar la guía de poliposis: ' + e.message, 7000, true); });
+if (PH9) import('./fantomas/fantoma9-variantes.js').then(m => m.init(CENS_CTX)).catch(e => { console.error(e); toast('No se pudo armar el fantoma 9: ' + e.message, 7000, true); });
 renderer.setAnimationLoop(() => {
   if (state.busy && !state.vr) return;   // durante la carga de la TC se pausa el render para acelerar
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -6084,6 +6125,7 @@ renderer.setAnimationLoop(() => {
   updateEffects(dt);
   updateMarker(dt);
   updateGuided(dt);
+  for (const f of CENS_FRAME) f(dt);   // módulos de fantomas (fantomas/*.js)
   updateNav(now);
   if (cutDirty) { cutTex.needsUpdate = true; cutDirty = false; }
   $('#notchWrap').style.transform = `rotate(${-state.roll / D2R + (state.side < 0 ? 0 : 0)}deg)`;

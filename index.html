@@ -539,10 +539,10 @@ function addCut(p, r) {
     const idx = i + j * nx + k * nx * ny;
     if (v > cutVol[idx]) { cutVol[idx] = v; changed = true; }
   }
-  if (changed) { cutDirty = true; nCuts++; $('#nCuts').textContent = nCuts; }
+  if (changed) { cutDirty = true; nCuts++; $('#nCuts').textContent = nCuts; if(PH14)ns14QueueCut(); }
   return changed;
 }
-function resetCuts() { cutVol.fill(0); cutDirty = true; nCuts = 0; $('#nCuts').textContent = 0; state.comps = []; renderLog(); if (typeof resetFx === 'function') resetFx(); septReset(); }
+function resetCuts() { cutVol.fill(0); if(PH14)ns14QueueCut(); cutDirty = true; nCuts = 0; $('#nCuts').textContent = 0; state.comps = []; renderLog(); if (typeof resetFx === 'function') resetFx(); septReset(); }
 function isCut(lp) {
   const { o, vox, nx, ny, nz } = CV;
   const i = Math.floor((lp.x - o.x) / vox), j = Math.floor((lp.y - o.y) / vox), k = Math.floor((lp.z - o.z) / vox);
@@ -3334,6 +3334,46 @@ $('#lmType').innerHTML = Object.entries(LM_TYPES).map(([k, v]) => `<option value
 const ctMat = patchCut(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: PH14 ? 0.28 : 0.38, metalness: 0, side: THREE.DoubleSide, map: mucoTex, bumpMap: bumpTex, bumpScale: PH14 ? 0.22 : 1.0 }));
 { const prev = ctMat.onBeforeCompile; ctMat.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.78, 0.6, 0.52);'); }; ctMat.customProgramCacheKey = () => 'ctmat'; }
 
+// P017: material de superficie reconstruida, sin perforación por descarte de píxeles.
+const ns14SolidMat=patchSurf(new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.46,metalness:0,side:THREE.DoubleSide,map:mucoTex,bumpMap:bumpTex,bumpScale:0.12}),false);
+let ns14CutTimer=0, ns14CutRevision=0, ns14CutRunning=false;
+function ns14QueueCut(){
+  if(!PH14||!CT.nsMask||state.model!=='ct'||!CT.mesh)return;
+  ns14CutRevision++;
+  clearTimeout(ns14CutTimer);
+  ns14CutTimer=setTimeout(ns14RemeshCut,350);
+}
+async function ns14RemeshCut(){
+  if(ns14CutRunning){ns14CutTimer=setTimeout(ns14RemeshCut,350);return;}
+  if(!PH14||!CT.nsMask||state.model!=='ct'||!CT.G||!CT.mesh)return;
+  const rev=ns14CutRevision,base=CT.G,mesh=CT.mesh,gd=CT.gd.slice(),g=CT.gs,O=CT.gO.clone(),iso=CT.iso;
+  const cv={o:CV.o.clone(),vox:CV.vox,nx:CV.nx,ny:CV.ny,nz:CV.nz},cuts=cutVol.slice();
+  const cutAt=(x,y,z)=>{
+    const i=Math.floor((x-cv.o.x)/cv.vox),j=Math.floor((y-cv.o.y)/cv.vox),k=Math.floor((z-cv.o.z)/cv.vox);
+    return i<0||j<0||k<0||i>=cv.nx||j>=cv.ny||k>=cv.nz?0:cuts[i+j*cv.nx+k*cv.nx*cv.ny]/255;
+  };
+  ns14CutRunning=true;
+  try{
+    const G=base.slice(),[nx,ny,nz]=gd;
+    for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const id=i+j*nx+k*nx*ny,c=cutAt(O.x+i*g,O.z+k*g,-O.y-j*g);
+      if(c>0.05)G[id]=Math.min(G[id],iso+700*(0.55-c));
+    }
+    const sn=await surfaceNets(G,gd,g,O,iso);
+    if(CT.G!==base||CT.mesh!==mesh||!CT.nsMask||state.model!=='ct')return;
+    const geo=new THREE.BufferGeometry(),col=new Float32Array(sn.pos.length);
+    for(let i=0;i<sn.pos.length;i+=3){
+      const x=sn.pos[i],y=sn.pos[i+1],z=sn.pos[i+2],nx=sn.nrm[i],ny=sn.nrm[i+1],nz=sn.nrm[i+2];
+      const fresh=cutAt(x+nx*g,y+ny*g,z+nz*g)>.35||cutAt(x,y,z)>.35;
+      const hu=sampleC(x-nx*.8,-z+nz*.8,y-ny*.8),bone=fresh&&hu>350;
+      col[i]=bone?.82:fresh?.66:.76;col[i+1]=bone?.60:fresh?.22:.36;col[i+2]=bone?.46:fresh?.19:.32;
+    }
+    geo.setAttribute('position',new THREE.BufferAttribute(sn.pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(sn.nrm,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.setIndex(new THREE.BufferAttribute(sn.idx,1));planarUV(geo);
+    mesh.geometry.dispose();mesh.geometry=geo;
+    ctStatus('Fantoma 14 v8 · disección volumétrica experimental · '+(sn.idx.length/3).toLocaleString('es-AR')+' triángulos');
+  }catch(e){console.warn(e);toast('Error al reconstruir corte: '+e.message,5000,true);}
+  finally{ns14CutRunning=false;if(rev!==ns14CutRevision&&CT.G===base){clearTimeout(ns14CutTimer);ns14CutTimer=setTimeout(ns14RemeshCut,350);}}
+}
 const ctStatus = (t) => { $('#ctStatus').innerHTML = t; };
 const tick = () => new Promise(r => setTimeout(r, 0));
 const median = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
@@ -3479,7 +3519,7 @@ async function makeGrid(g) {
       const id=i+j*nx+k*nx*ny,l=at(i*g,j*g,k*g);
       if(tmp[id]<CT.iso-100){if(l===3)maskR[id]=1;if(l===4)maskL[id]=1;}
     }
-    ctStatus('Fantoma 14 v7: calculando espacio de trabajo…');await tick();
+    ctStatus('Fantoma 14 v8: calculando espacio de trabajo…');await tick();
     const dr=chamfer(maskR,gd,[g,g,g]);await tick();
     const dl=chamfer(maskL,gd,[g,g,g]);await tick();
     const radius=4.5;
@@ -3566,7 +3606,7 @@ async function buildMesh() {
     const X = geo.pos[v] - geo.nrm[v] * 1.1, Y = geo.pos[v + 1] - geo.nrm[v + 1] * 1.1, Z = geo.pos[v + 2] - geo.nrm[v + 2] * 1.1;
     const hu = sampleC(X, -Z, Y), t = THREE.MathUtils.clamp((hu - 150) / 450, 0, 1), fat = hu > -200 && hu < -40 ? 1 : 0;
     col[v] = 0.86 + 0.05 * t; col[v + 1] = 0.46 + 0.16 * t + 0.25 * fat; col[v + 2] = 0.43 + 0.13 * t - 0.15 * fat;
-    if (PH14) { col[v] = 0.82 + 0.12 * t; col[v + 1] = 0.39 + 0.34 * t + 0.19 * fat; col[v + 2] = 0.37 + 0.30 * t - 0.10 * fat; }
+    if (PH14) { col[v] = 0.76; col[v + 1] = 0.36; col[v + 2] = 0.32; }
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(geo.pos, 3));
@@ -3576,7 +3616,7 @@ async function buildMesh() {
   planarUV(geom);
   f14Clear();
   if (CT.mesh) { ctGroup.remove(CT.mesh); CT.mesh.geometry.dispose(); }
-  CT.mesh = new THREE.Mesh(geom, ctMat); CT.mesh.userData = { key: 'ct_soft', cut: true };
+  CT.mesh = new THREE.Mesh(geom, PH14 && CT.nsMask ? ns14SolidMat : ctMat); CT.mesh.userData = { key: 'ct_soft', cut: true };
   ctGroup.add(CT.mesh);
   if (PH14 && F7.active) f14Partition(geom);
   // volumen de corte que cubre la reconstrucción
@@ -6368,10 +6408,10 @@ async function ns14Load(pair,save){
     $('#iso').value=-450;$('#isoV').textContent=-450;$('#res').value='0.6';
     CT.src={label:'NasalSeg P017',cita:'NasalSeg, Scientific Data 11, 1329 (2024), doi:10.5281/zenodo.13893419',lic:'CC BY 4.0'};
     await rebuildCT();await ns14Regions();setModel('ct');
-    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v7 · P017 cargado · 42 cortes';
+    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v8 · P017 cargado · 42 cortes';
     ctStatus('✔ NasalSeg P017 · 42 cortes · vóxel 0,586 × 0,586 × 1,5 mm<br>'+CT.status+'<br>5 regiones anotadas. Modo ampliado 4,5 mm; volumen de luz añadido: '+Math.round(CT.nsOpened||0)+' mm³. Reconstrucción educativa no validada.');
     if(save)try{await ns14DB('put',pair);}catch(e){console.warn(e);toast('No se pudo guardar la TC en este navegador; se puede volver a importar.',6000,true);}
-  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v7 · error de carga';$('#ctStatus').textContent=e.message;}
+  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v8 · error de carga';$('#ctStatus').textContent=e.message;}
   finally{state.busy=false;$('#btnRebuild').disabled=false;last=performance.now();}
 }
 async function ns14Start(){
@@ -6434,7 +6474,7 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH11) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 11 (mucocele esfenoidal)'; setTimeout(() => toast('Fantoma 11: mucocele esfenoidal con dehiscencia del canal óptico. Probá Cirugía guiada → Mucocele, con modo prueba.'), 600); }
-if (PH14) { $('h1').textContent='Fantoma 14 v7 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
+if (PH14) { $('h1').textContent='Fantoma 14 v8 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
 else if (PH7) { $('h1').textContent='EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model','ct'); setTimeout(f7Load,300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----

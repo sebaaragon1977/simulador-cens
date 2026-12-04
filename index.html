@@ -3463,7 +3463,8 @@ async function makeGrid(g) {
     const src = a % 2 ? tmp : G, dst = a % 2 ? G : tmp, s = st[a], n = gd[a];
     for (let idx = 0; idx < G.length; idx++) {
       const c = Math.floor(idx / s) % n;
-      dst[idx] = 0.5 * src[idx] + 0.25 * (c > 0 ? src[idx - s] : src[idx]) + 0.25 * (c < n - 1 ? src[idx + s] : src[idx]);
+      const w = PH14 && F7.active ? 0.10 : 0.25;
+      dst[idx] = (1 - 2*w) * src[idx] + w * (c > 0 ? src[idx - s] : src[idx]) + w * (c < n - 1 ? src[idx + s] : src[idx]);
     }
   }
   // tras 3 pasadas el resultado quedó en tmp
@@ -3545,13 +3546,65 @@ async function buildMesh() {
   geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geom.setIndex(new THREE.BufferAttribute(geo.idx, 1));
   planarUV(geom);
+  f14Clear();
   if (CT.mesh) { ctGroup.remove(CT.mesh); CT.mesh.geometry.dispose(); }
   CT.mesh = new THREE.Mesh(geom, ctMat); CT.mesh.userData = { key: 'ct_soft', cut: true };
   ctGroup.add(CT.mesh);
+  if (PH14 && F7.active) f14Partition(geom);
   // volumen de corte que cubre la reconstrucción
   const ext = V(CT.cd[0] * CT.cs[0], CT.cd[2] * CT.cs[2], CT.cd[1] * CT.cs[1]);
   const vox = Math.max(0.5, Math.cbrt(ext.x * ext.y * ext.z / 7e6));
   CT.cv = { o: V(CT.cO.x, CT.cO.z, -(CT.cO.y + ext.z)), size: ext, vox };
+}
+let f14Parts = [];
+function f14Clear() {
+  for (const m of f14Parts) { ctGroup.remove(m); m.geometry.dispose(); }
+  f14Parts = [];
+}
+function f14Partition(geom) {
+  const K = F7.cfg.cornetes, A = F7.refs.puntos;
+  const names = ['Pared restante','Región cornete inferior D','Región cornete medio D','Región bulla D','Región lámina basal D','Región ostium maxilar D'];
+  const colors = [[1,1,1],[1.04,.87,.88],[1.05,.94,.91],[1.08,1.06,.92],[1.06,1.03,.94],[.92,.84,.84]];
+  const marks = ['bulla','basal','maxost'].map(t => A.find(p=>p.tipo===t));
+  const dist = (p,L,P,S) => {
+    if (!p) return Infinity;
+    const tr = p.trayecto?.length ? p.trayecto : [[p.L,p.P,p.S]];
+    let d=Infinity;
+    for(let i=0;i<tr.length;i++){
+      const a=tr[i], b=tr[Math.min(i+1,tr.length-1)], v=b.map((x,j)=>x-a[j]);
+      const q=[L-a[0],P-a[1],S-a[2]], den=v.reduce((z,x)=>z+x*x,0);
+      const t=den?Math.max(0,Math.min(1,q.reduce((z,x,j)=>z+x*v[j],0)/den)):0;
+      d=Math.min(d,Math.hypot(...q.map((x,j)=>x-t*v[j])));
+    } return d;
+  };
+  const pos=geom.attributes.position.array, idx=geom.index.array, bins=names.map(()=>[]);
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+    const L=(pos[a]+pos[b]+pos[c])/3,S=(pos[a+1]+pos[b+1]+pos[c+1])/3,P=-(pos[a+2]+pos[b+2]+pos[c+2])/3;
+    let k=0,best=Infinity;
+    if(L<K.L0-K.hs){
+      marks.forEach((p,j)=>{const d=dist(p,L,P,S);if(d<[3.5,2.5,2.5][j]&&d<best){best=d;k=j+3;}});
+      if(!k) K.lista.forEach((t,j)=>{if(P>=t.P[0]&&P<=t.P[1]&&S>=t.S[0]&&S<=t.S[1]&&K.L0-L<=t.latMax)k=j+1;});
+    }
+    bins[k].push(idx[i],idx[i+1],idx[i+2]);
+  }
+  // Particiones de superficie abiertas: no son segmentaciones volumétricas.
+  for(let k=1;k<bins.length;k++){
+    if(!bins[k].length)continue;
+    const g=new THREE.BufferGeometry(), remap=new Map(), ids=[], attrs={};
+    for(const name of Object.keys(geom.attributes))attrs[name]=[];
+    for(const old of bins[k]){
+      if(!remap.has(old)){
+        remap.set(old,remap.size);
+        for(const [name,attr] of Object.entries(geom.attributes)){
+          for(let j=0;j<attr.itemSize;j++)attrs[name].push(attr.array[old*attr.itemSize+j]*(name==='color'?colors[k][j]:1));
+        }
+      } ids.push(remap.get(old));
+    }
+    for(const [name,attr] of Object.entries(geom.attributes))g.setAttribute(name,new THREE.Float32BufferAttribute(attrs[name],attr.itemSize));
+    g.setIndex(ids);const m=new THREE.Mesh(g,ctMat);m.name=names[k];m.userData={key:'ct_soft',cut:true,f14Region:true};ctGroup.add(m);f14Parts.push(m);
+  }
+  geom.setIndex(bins[0]);
 }
 function findEntry(sd) {   // punto de aire en el vestíbulo/fosa del lado pedido
   for (const dP of [18, 24, 30, 14, 36]) {
@@ -6196,7 +6249,7 @@ function f7AtlasApply() {
   F7.group.children.forEach(o => o.renderOrder = state.xray ? 21 : 0);
 }
 function f7Leave() {   // se abrió otra TC: la capa y las referencias del fantoma 7 ya no corresponden
-  F7.active = false; if (F7.group) { ctGroup.remove(F7.group); F7.group = null; }
+  F7.active = false; f14Clear(); if (F7.group) { ctGroup.remove(F7.group); F7.group = null; }
 }
 async function f7Load() {
   try {
@@ -6210,16 +6263,17 @@ async function f7Load() {
     const bufs = new Array(c.files.length); let done = 0, i0 = 0, fail = 0;
     const worker = async () => { while (i0 < c.files.length) { const i = i0++; try { const r = await fetch(E.base + encodeURI(c.dir + c.files[i])); if (!r.ok) throw 0; bufs[i] = new Uint8Array(await r.arrayBuffer()); } catch (e) { fail++; } if (++done % 10 === 0) ctStatus(`Fantoma 7: descargando la TC ${c.id} desde el repositorio de CT-SCOPE… ${done}/${c.files.length}`); } };
     await Promise.all(Array.from({ length: 8 }, worker));
-    if (fail > c.files.length * 0.1) throw new Error(fail === c.files.length ? 'no se pudo conectar con el repositorio de CT-SCOPE (abrí el simulador desde el link de GitHub)' : `faltaron ${fail} cortes; revisá la conexión`);
+    if ((PH14 ? fail > 0 : fail > c.files.length * 0.1)) throw new Error(fail === c.files.length ? 'no se pudo conectar con el repositorio de CT-SCOPE (abrí el simulador desde el link de GitHub)' : `faltaron ${fail} cortes; revisá la conexión`);
     state.busy = false;
     CT.src = { label: PH14 ? 'Fantoma 14 · CT-SCOPE ' + c.id + ' (geometría original)' : 'Fantoma 7 · CT-SCOPE ' + c.id + ' (cornetes afinados)', cita: E.cita, lic: E.licencia };
+    if (PH14) $('#res').value = '0.6';
     F7.pending = true;
     await loadCT(null, bufs.filter(Boolean));
     if (!F7.active) throw new Error('no se pudo armar la TC');
     f7Refs();
-    try { if (!PH14) await f7Atlas(); else $('#haLeg').textContent = 'Fantoma 14: sólo referencias originales; atlas deformado desactivado.'; } catch (e) { console.warn(e); $('#haLeg').textContent = 'No se pudo cargar la capa Human Atlas (' + e.message + ').'; }
+    try { if (!PH14) await f7Atlas(); else $('#haLeg').textContent = 'Fantoma 14 v2: regiones de superficie separadas por referencias y límites aproximados; no segmentación validada.'; } catch (e) { console.warn(e); $('#haLeg').textContent = 'No se pudo cargar la capa Human Atlas (' + e.message + ').'; }
     setModel('ct');
-    if (PH14) toast('Fantoma 14 experimental: P13 sin afinamiento de cornetes ni referencias espejadas. Superficie de TC, no segmentación individual validada.', 11000); else toast('Fantoma 7: TC real (CT-SCOPE P13) con los cornetes inferior y medio afinados, tus referencias marcadas (fosa derecha; en la izquierda, espejadas) y la capa Human Atlas llevada a esta TC. Con "Estructuras de riesgo" se ven las referencias y el atlas por transparencia.', 11000);
+    if (PH14) toast('Fantoma 14 v2: superficie de mayor resolución, menor suavizado y regiones anatómicas independientes aproximadas. No segmentación validada.', 11000); else toast('Fantoma 7: TC real (CT-SCOPE P13) con los cornetes inferior y medio afinados, tus referencias marcadas (fosa derecha; en la izquierda, espejadas) y la capa Human Atlas llevada a esta TC. Con "Estructuras de riesgo" se ven las referencias y el atlas por transparencia.', 11000);
   } catch (e) { console.error(e); state.busy = false; ctStatus('⚠ Fantoma 7: ' + e.message); toast('No se pudo armar el fantoma 7: ' + e.message, 7000, true); }
 }
 if (PH7) { $('#haBox').style.display = 'block'; $('#chkHA').onchange = f7AtlasApply; }

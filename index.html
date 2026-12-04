@@ -3471,24 +3471,33 @@ async function makeGrid(g) {
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
     if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) tmp[i + j * nx + k * nx * ny] = PH14 && CT.nsMask && j === 0 ? -1000 : 200;
   if(PH14 && CT.nsMask && CT.nsTraining){
-    // Dilatación educativa acotada a vecindad de cavidad anotada, sin tallar hueso denso.
-    const original=tmp.slice(), [ax,ay,az]=CT.cd, [sx,sy,sz]=CT.cs;
-    const at=(L,P,S)=>{const x=Math.round(L/sx),y=Math.round(P/sy),z=Math.round(S/sz);return x>=0&&x<ax&&y>=0&&y<ay&&z>=0&&z<az?CT.nsMask[x+y*ax+z*ax*ay]:0;};
-    const offsets=[];
-    for(let z=-2;z<=2;z++)for(let x=-4;x<=4;x++)for(let y=-2;y<=2;y++){const d=Math.hypot(x*g,y*g,z*g);if(d<=2.4)offsets.push([x,y,z,d]);}
+    // Modelo docente: expansión de la luz anotada, conservando la TC original.
+    const [ax,ay,az]=CT.cd,[sx,sy,sz]=CT.cs,mid=CT.cx-CT.cO.x;
+    const at=(x,y,z)=>{x=Math.round(x/sx);y=Math.round(y/sy);z=Math.round(z/sz);return x>=0&&x<ax&&y>=0&&y<ay&&z>=0&&z<az?CT.nsMask[x+y*ax+z*ax*ay]:0;};
+    const N=tmp.length, maskR=new Uint8Array(N),maskL=new Uint8Array(N);
     for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){
-      const id=i+j*nx+k*nx*ny,v=original[id];if(v<=CT.iso||v>180)continue;
-      const L=i*g,P=j*g,S=k*g,mid=(CT.cx-CT.cO.x);
-      if(Math.abs(L-mid)<1.7||P>78||S<3||S>50)continue;
-      const side=L<mid?3:4;let best=Infinity;
-      for(const [dx,dy,dz,d] of offsets){
-        if(d>=best||i+dx<1||i+dx>=nx-1||j+dy<1||j+dy>=ny-1||k+dz<1||k+dz>=nz-1)continue;
-        const n=id+dx+dy*nx+dz*nx*ny;
-        if(original[n]<CT.iso-150&&at(L+dx*g,P+dy*g,S+dz*g)===side)best=d;
-      }
-      if(best<2.4){const weight=Math.min(1,(2.4-best)/0.8);tmp[id]=v*(1-weight)+(-950)*weight;}
+      const id=i+j*nx+k*nx*ny,l=at(i*g,j*g,k*g);
+      if(tmp[id]<CT.iso-100){if(l===3)maskR[id]=1;if(l===4)maskL[id]=1;}
     }
-  }
+    ctStatus('Fantoma 14 v7: calculando espacio de trabajo…');await tick();
+    const dr=chamfer(maskR,gd,[g,g,g]);await tick();
+    const dl=chamfer(maskL,gd,[g,g,g]);await tick();
+    const radius=4.5;
+    let changed=0;
+    for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){
+      const id=i+j*nx+k*nx*ny,L=i*g,P=j*g,S=k*g,v=tmp[id];
+      if(v<=CT.iso||Math.abs(L-mid)<2||P>78||S<3||S>46)continue;
+      const l=at(L,P,S);if(l===1||l===2||l===5)continue;
+      const hu=sampleC(CT.cO.x+L,CT.cO.y+P,CT.cO.z+S);
+      if(hu>300)continue;
+      const d=L<mid?dr[id]:dl[id];
+      if(d<radius){
+        const edge=Math.min(1,(radius-d)/1.2,Math.max(0,(46-S)/3),Math.max(0,(78-P)/4));
+        if(edge>0){tmp[id]=v*(1-edge)-950*edge;if(tmp[id]<CT.iso)changed++;}
+      }
+    }
+    CT.nsOpened=changed*g*g*g;
+  } else if(PH14) CT.nsOpened=0;
   return { G: tmp, gd, gs: g, gO: CT.cO.clone() };
 }
 async function surfaceNets(G, gd, gs, gO, iso) {
@@ -3635,7 +3644,7 @@ function findEntry(sd) {
       const L=O.x+i*sx,P=O.y+j*sy,S=O.z+k*sz;
       if(sampleGL(L,P,S)>CT.iso-150)continue;
       if([[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].some(([a,b])=>sampleGL(L+a,P,S+b)>CT.iso))continue;
-      const d=Math.abs(j-20)+0.15*Math.abs(i-(sd>0?47:69));
+      let clearance=0;for(const rad of [1.5,2.5,3.5,4.5]){if([[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]].every(([a,b])=>sampleGL(L+a*rad,P,S+b*rad)<CT.iso))clearance=rad;else break;} const d=Math.abs(j-25)*0.12-clearance*4;
       if(d<score){score=d;best=V(L,S,-P);}
     }
     if(best)return best;
@@ -6359,10 +6368,10 @@ async function ns14Load(pair,save){
     $('#iso').value=-450;$('#isoV').textContent=-450;$('#res').value='0.6';
     CT.src={label:'NasalSeg P017',cita:'NasalSeg, Scientific Data 11, 1329 (2024), doi:10.5281/zenodo.13893419',lic:'CC BY 4.0'};
     await rebuildCT();await ns14Regions();setModel('ct');
-    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v6 · P017 cargado · 42 cortes';
-    ctStatus('✔ NasalSeg P017 · 42 cortes · vóxel 0,586 × 0,586 × 1,5 mm<br>'+CT.status+'<br>5 regiones anotadas. Reconstrucción educativa no validada.');
+    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v7 · P017 cargado · 42 cortes';
+    ctStatus('✔ NasalSeg P017 · 42 cortes · vóxel 0,586 × 0,586 × 1,5 mm<br>'+CT.status+'<br>5 regiones anotadas. Modo ampliado 4,5 mm; volumen de luz añadido: '+Math.round(CT.nsOpened||0)+' mm³. Reconstrucción educativa no validada.');
     if(save)try{await ns14DB('put',pair);}catch(e){console.warn(e);toast('No se pudo guardar la TC en este navegador; se puede volver a importar.',6000,true);}
-  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v6 · error de carga';$('#ctStatus').textContent=e.message;}
+  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v7 · error de carga';$('#ctStatus').textContent=e.message;}
   finally{state.busy=false;$('#btnRebuild').disabled=false;last=performance.now();}
 }
 async function ns14Start(){
@@ -6425,7 +6434,7 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH11) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 11 (mucocele esfenoidal)'; setTimeout(() => toast('Fantoma 11: mucocele esfenoidal con dehiscencia del canal óptico. Probá Cirugía guiada → Mucocele, con modo prueba.'), 600); }
-if (PH14) { $('h1').textContent='Fantoma 14 v6 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
+if (PH14) { $('h1').textContent='Fantoma 14 v7 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
 else if (PH7) { $('h1').textContent='EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model','ct'); setTimeout(f7Load,300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----

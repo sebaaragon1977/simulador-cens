@@ -148,7 +148,7 @@
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
     <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ph11" title="Mucocele esfenoidal con dehiscencia del canal óptico: drenaje sin fresar sobre el nervio">Fantoma 11 · Mucocele</button><button data-v="ph12" title="Papiloma invertido de la pared lateral del meato medio, con extensión leve al seno maxilar: extirpación en bloque con su origen">Fantoma 12 · papiloma</button><button data-v="ph13" title="Pared lateral modelada según la referencia generada en Meshy: cornete medio medializado, línea maxilar, unciforme, hiato semilunar, bulla redonda, ostium maxilar y receso frontal a la vista">Fantoma 13 · pared lateral</button><button data-v="ph14" title="NasalSeg P017: TC y cinco regiones segmentadas, importación local">Fantoma 14 · NasalSeg P017</button><button data-v="ct">TC del paciente</button></div>
-    <div id="ctBox" style="display:none"><div id="ns14Panel" hidden><div class="mut">NasalSeg P017 · TC real · CC BY 4.0</div><button id="ns14Import">Cargar ZIP NasalSeg / P017</button><input type="file" id="ns14File" accept=".zip" hidden><div class="mut">Se conserva en este navegador. <a href="https://doi.org/10.5281/zenodo.13893419" target="_blank" rel="noopener">Fuente: NasalSeg</a></div></div>
+    <div id="ctBox" style="display:none"><div id="ns14Panel" hidden><div class="mut">NasalSeg P017 · TC real · CC BY 4.0</div><button id="ns14Import">Cargar ZIP NasalSeg / P017</button><div class="row"><button id="ns14Mode">Espacio de trabajo: ampliado</button><button id="ns14Outside">Vista desde entrada</button></div><input type="file" id="ns14File" accept=".zip" hidden><div class="mut">Se conserva en este navegador. <a href="https://doi.org/10.5281/zenodo.13893419" target="_blank" rel="noopener">Fuente: NasalSeg</a></div></div>
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
       <input type="file" id="inFiles" multiple hidden>
@@ -3469,7 +3469,26 @@ async function makeGrid(g) {
   }
   // tras 3 pasadas el resultado quedó en tmp
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
-    if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) tmp[i + j * nx + k * nx * ny] = 200;
+    if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) tmp[i + j * nx + k * nx * ny] = PH14 && CT.nsMask && j === 0 ? -1000 : 200;
+  if(PH14 && CT.nsMask && CT.nsTraining){
+    // Dilatación educativa acotada a vecindad de cavidad anotada, sin tallar hueso denso.
+    const original=tmp.slice(), [ax,ay,az]=CT.cd, [sx,sy,sz]=CT.cs;
+    const at=(L,P,S)=>{const x=Math.round(L/sx),y=Math.round(P/sy),z=Math.round(S/sz);return x>=0&&x<ax&&y>=0&&y<ay&&z>=0&&z<az?CT.nsMask[x+y*ax+z*ax*ay]:0;};
+    const offsets=[];
+    for(let z=-2;z<=2;z++)for(let x=-4;x<=4;x++)for(let y=-2;y<=2;y++){const d=Math.hypot(x*g,y*g,z*g);if(d<=2.4)offsets.push([x,y,z,d]);}
+    for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){
+      const id=i+j*nx+k*nx*ny,v=original[id];if(v<=CT.iso||v>180)continue;
+      const L=i*g,P=j*g,S=k*g,mid=(CT.cx-CT.cO.x);
+      if(Math.abs(L-mid)<1.7||P>78||S<3||S>50)continue;
+      const side=L<mid?3:4;let best=Infinity;
+      for(const [dx,dy,dz,d] of offsets){
+        if(d>=best||i+dx<1||i+dx>=nx-1||j+dy<1||j+dy>=ny-1||k+dz<1||k+dz>=nz-1)continue;
+        const n=id+dx+dy*nx+dz*nx*ny;
+        if(original[n]<CT.iso-150&&at(L+dx*g,P+dy*g,S+dz*g)===side)best=d;
+      }
+      if(best<2.4){const weight=Math.min(1,(2.4-best)/0.8);tmp[id]=v*(1-weight)+(-950)*weight;}
+    }
+  }
   return { G: tmp, gd, gs: g, gO: CT.cO.clone() };
 }
 async function surfaceNets(G, gd, gs, gO, iso) {
@@ -6336,18 +6355,20 @@ async function ns14Load(pair,save){
     if(F7.group)f7Leave();F7.active=false;F7.pending=false;
     CT.landmarks.forEach(l=>{ctGroup.remove(l.mesh);l.el&&l.el.remove();});CT.landmarks=[];renderLmList();
     const O=V(...a.origin);
-    Object.assign(CT,{C:a.data,cd:a.dd,cs:a.spacing,cO:O,cx:O.x+58*a.spacing[0],tipP:O.y,tipS:O.z+9*a.spacing[2],nsMask:b.data,cur:null,iso:-450});
+    Object.assign(CT,{C:a.data,cd:a.dd,cs:a.spacing,cO:O,cx:O.x+58*a.spacing[0],tipP:O.y,tipS:O.z+9*a.spacing[2],nsMask:b.data,nsTraining:true,cur:null,iso:-450});
     $('#iso').value=-450;$('#isoV').textContent=-450;$('#res').value='0.6';
     CT.src={label:'NasalSeg P017',cita:'NasalSeg, Scientific Data 11, 1329 (2024), doi:10.5281/zenodo.13893419',lic:'CC BY 4.0'};
     await rebuildCT();await ns14Regions();setModel('ct');
-    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v5 · P017 cargado · 42 cortes';
+    $('#caseName').value='NasalSeg P017';$('h1').textContent='Fantoma 14 v6 · P017 cargado · 42 cortes';
     ctStatus('✔ NasalSeg P017 · 42 cortes · vóxel 0,586 × 0,586 × 1,5 mm<br>'+CT.status+'<br>5 regiones anotadas. Reconstrucción educativa no validada.');
     if(save)try{await ns14DB('put',pair);}catch(e){console.warn(e);toast('No se pudo guardar la TC en este navegador; se puede volver a importar.',6000,true);}
-  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v5 · error de carga';$('#ctStatus').textContent=e.message;}
+  }catch(e){console.error(e);ctGroup.visible=false;genericObjs.forEach(o=>o.visible=false);$('h1').textContent='Fantoma 14 v6 · error de carga';$('#ctStatus').textContent=e.message;}
   finally{state.busy=false;$('#btnRebuild').disabled=false;last=performance.now();}
 }
 async function ns14Start(){
   $('#ns14Import').onclick=()=>$('#ns14File').click();
+  $('#ns14Mode').onclick=async()=>{if(!CT.nsMask||state.busy)return;state.busy=true;try{CT.nsTraining=!CT.nsTraining;$('#ns14Mode').textContent='Espacio de trabajo: '+(CT.nsTraining?'ampliado':'original');await rebuildCT();setModel('ct');}catch(e){toast(e.message,5000,true);}finally{state.busy=false;}};
+  $('#ns14Outside').onclick=()=>{if(!CT.nsMask||!CT.entry[state.side])return;placeScopeStart();const p=CT.entry[state.side].clone();p.z=-CT.cO.y+12;scope.pos.copy(anatomy.localToWorld(p));scope.q.identity();sliceKey='';};
   $('#ns14File').onchange=async e=>{
     const f=e.target.files[0];if(!f||state.busy)return;
     try{
@@ -6404,7 +6425,7 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH11) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 11 (mucocele esfenoidal)'; setTimeout(() => toast('Fantoma 11: mucocele esfenoidal con dehiscencia del canal óptico. Probá Cirugía guiada → Mucocele, con modo prueba.'), 600); }
-if (PH14) { $('h1').textContent='Fantoma 14 v5 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
+if (PH14) { $('h1').textContent='Fantoma 14 v6 · NasalSeg P017'; segOn('model','ct'); genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block'; $('#ns14Panel').hidden=false; setTimeout(ns14Start,300); }
 else if (PH7) { $('h1').textContent='EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model','ct'); setTimeout(f7Load,300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----

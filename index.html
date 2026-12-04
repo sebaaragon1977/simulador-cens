@@ -3463,7 +3463,7 @@ async function makeGrid(g) {
     const src = a % 2 ? tmp : G, dst = a % 2 ? G : tmp, s = st[a], n = gd[a];
     for (let idx = 0; idx < G.length; idx++) {
       const c = Math.floor(idx / s) % n;
-      const w = PH14 && F7.active ? 0.10 : 0.25;
+      const w = PH14 ? 0.10 : 0.25;
       dst[idx] = (1 - 2*w) * src[idx] + w * (c > 0 ? src[idx - s] : src[idx]) + w * (c < n - 1 ? src[idx + s] : src[idx]);
     }
   }
@@ -3962,7 +3962,7 @@ $('#btnMark').onclick = () => { CT.mark = !CT.mark; $('#btnMark').classList.togg
 async function loadCT(files, pre) {
   try {
     if (!pre && (!files || !files.length)) return;
-    if (!pre) CT.src = null;
+    if (!pre) { CT.src = null; if(PH14){ F7.pending=false; if(F7.active)f7Leave(); $('#res').value='0.6'; $('h1').textContent='Fantoma 14 v4 · reconstruyendo TC local'; } }
     $('#btnRebuild').disabled = true; state.busy = true;
     const bufs = pre || await readInputs(files);
     ctStatus(`Interpretando ${bufs.length} archivos DICOM…`); await tick();
@@ -3979,10 +3979,12 @@ async function loadCT(files, pre) {
     if (CT.src) $('#caseName').value = CT.src.label;
     ctStatus((CT.src ? `<b>${CT.src.label}</b> — ${CT.src.cita} (${CT.src.lic})<br>` : '') + `✔ ${vol.nSlices} cortes · vóxel ${vol.dsp.map(v => v.toFixed(2)).join(' × ')} mm${vol.oblique ? ' · ⚠ serie oblicua (aproximada)' : ''}<br>${CT.status}`);
     setModel('ct');
+    if(PH14 && !F7.active){ $('h1').textContent='Fantoma 14 v4 · TC alternativa · '+vol.nSlices+' cortes'; $('#haLeg').textContent='TC alternativa: referencias P13 desactivadas. Marcas propias requeridas.'; }
     return true;
   } catch (e) {
     console.error(e); ctStatus('⚠ No se pudo cargar: ' + e.message);
     if(PH14 && (F7.active || F7.pending)) throw e;
+    if(PH14){$('h1').textContent='Fantoma 14 v4 · error de carga local'; genericObjs.forEach(o=>o.visible=false); ctGroup.visible=false;}
   } finally { $('#btnRebuild').disabled = false; state.busy = false; last = performance.now(); }
 }
 async function rebuildCT() {
@@ -6276,9 +6278,9 @@ async function f7Load() {
     f7Refs();
     try { if (!PH14) await f7Atlas(); else $('#haLeg').textContent = 'Fantoma 14 v2: regiones de superficie separadas por referencias y límites aproximados; no segmentación validada.'; } catch (e) { console.warn(e); $('#haLeg').textContent = 'No se pudo cargar la capa Human Atlas (' + e.message + ').'; }
     setModel('ct');
-    if (PH14) $('h1').textContent = 'Fantoma 14 v3 · P13 cargado · '+bufs.filter(Boolean).length+' archivos · '+f14Parts.length+' regiones';
+    if (PH14) $('h1').textContent = 'Fantoma 14 v4 · P13 cargado · '+bufs.filter(Boolean).length+' archivos · '+f14Parts.length+' regiones';
     if (PH14) toast('Fantoma 14 v3: superficie de mayor resolución, menor suavizado y regiones anatómicas independientes aproximadas. No segmentación validada.', 11000); else toast('Fantoma 7: TC real (CT-SCOPE P13) con los cornetes inferior y medio afinados, tus referencias marcadas (fosa derecha; en la izquierda, espejadas) y la capa Human Atlas llevada a esta TC. Con "Estructuras de riesgo" se ven las referencias y el atlas por transparencia.', 11000);
-  } catch (e) { console.error(e); state.busy = false; if(PH14){F7.pending=false; F7.active=false; genericObjs.forEach(o=>o.visible=false); ctGroup.visible=false; $('h1').textContent='Fantoma 14 v3 · ERROR: '+e.message; $('#ctBox').style.display='block';} ctStatus('⚠ Fantoma '+(PH14?'14':'7')+': '+e.message); toast('No se pudo cargar la TC: ' + e.message, 10000, true); }
+  } catch (e) { console.error(e); state.busy = false; if(PH14){F7.pending=false; F7.active=false; genericObjs.forEach(o=>o.visible=false); ctGroup.visible=false; $('h1').textContent='Fantoma 14 v3 · ERROR: '+e.message; $('#ctBox').style.display='block'; $('h1').textContent='Fantoma 14 v4 · P13 no disponible'; $('#haLeg').textContent='P13 restringido. Cargá una TC anonimizada con Carpeta o Archivos (ZIP/DICOM). Las referencias originales se conservan pero no se aplican a otra serie.';} ctStatus('⚠ Fantoma '+(PH14?'14':'7')+': '+e.message+(PH14?' · Alternativa: cargar carpeta o ZIP DICOM local. <a href="https://zenodo.org/records/15085103" target="_blank" rel="noopener">Fuente oficial CT-SCOPE (acceso restringido)</a>':'')); toast('No se pudo cargar la TC: ' + e.message, 10000, true); }
 }
 if (PH7) { $('#haBox').style.display = 'block'; $('#chkHA').onchange = f7AtlasApply; }
 
@@ -6295,7 +6297,7 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH11) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 11 (mucocele esfenoidal)'; setTimeout(() => toast('Fantoma 11: mucocele esfenoidal con dehiscencia del canal óptico. Probá Cirugía guiada → Mucocele, con modo prueba.'), 600); }
-if (PH7) { $('h1').textContent = PH14 ? 'Fantoma 14 v3 · P13 pendiente de carga' : 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); if(PH14){genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block';} setTimeout(f7Load, 300); }
+if (PH7) { $('h1').textContent = PH14 ? 'Fantoma 14 v4 · P13 pendiente de carga' : 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); if(PH14){genericObjs.forEach(o=>o.visible=false); $('#ctBox').style.display='block';} setTimeout(f7Load, 300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----
    Cada módulo recibe CENS_CTX en init() y registra sus funciones por cuadro en CENS_FRAME. */

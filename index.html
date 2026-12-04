@@ -147,7 +147,7 @@
   <div class="grp"><label>Fosa nasal</label>
     <div class="seg" id="side"><button data-v="1" class="on">Derecha</button><button data-v="-1">Izquierda</button></div></div>
   <div class="grp"><label>Modelo anatómico</label>
-    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ph11" title="Mucocele esfenoidal con dehiscencia del canal óptico: drenaje sin fresar sobre el nervio">Fantoma 11 · Mucocele</button><button data-v="ph12" title="Papiloma invertido de la pared lateral del meato medio, con extensión leve al seno maxilar: extirpación en bloque con su origen">Fantoma 12 · papiloma</button><button data-v="ph13" title="Pared lateral modelada según la referencia generada en Meshy: cornete medio medializado, línea maxilar, unciforme, hiato semilunar, bulla redonda, ostium maxilar y receso frontal a la vista">Fantoma 13 · pared lateral</button><button data-v="ct">TC del paciente</button></div>
+    <div class="seg" id="model"><button data-v="ph1" title="El fantoma original, más simple (abre basico.html)">Fantoma 1 · básico</button><button data-v="generic" class="on">Genérico</button><button data-v="ph2" title="Proporciones del promedio de TC normales, colores de atlas">Fantoma 2</button><button data-v="ph3" title="Angiofibroma juvenil nasofaríngeo">Fantoma 3 · angiofibroma</button><button data-v="ph4" title="Fantoma 2 con órbita, nervio óptico, carótida y vasos/nervios de base de cráneo de Z-Anatomy (Human Atlas)">Human Atlas</button><button data-v="ph5" title="Desviación septal en C con espolón condrovomeriano: septoplastia">Septum desviado</button><button data-v="ph6" title="Poliposis nasosinusal (base Human Atlas): pólipos en meato medio, receso frontal y etmoides">Poliposis</button><button data-v="ph7" title="TC real (CT-SCOPE P13) con tus referencias marcadas, la capa Human Atlas llevada a esa TC y cornetes afinados para entrar con el endoscopio">Fantoma 7 · TC real</button><button data-v="ph8" title="Septum en L con luxación caudal: L de soporte luxada a la izquierda, espolones bilaterales y desviación derecha. Septoplastia guiada">Fantoma 8 · L luxada</button><button data-v="ph9" title="Variantes de la vía de drenaje: concha bullosa del cornete medio, celda de Haller sobre el infundíbulo y celda de Onodi (base Human Atlas)">Fantoma 9 · Variantes</button><button data-v="ph10" title="Celda frontal supraorbitaria (Kuhn III) con mucocele frontal de pared delgada, Keros III y drenaje por el receso">Fantoma 10 · mucocele frontal</button><button data-v="ph11" title="Mucocele esfenoidal con dehiscencia del canal óptico: drenaje sin fresar sobre el nervio">Fantoma 11 · Mucocele</button><button data-v="ph12" title="Papiloma invertido de la pared lateral del meato medio, con extensión leve al seno maxilar: extirpación en bloque con su origen">Fantoma 12 · papiloma</button><button data-v="ph13" title="Pared lateral modelada según la referencia generada en Meshy: cornete medio medializado, línea maxilar, unciforme, hiato semilunar, bulla redonda, ostium maxilar y receso frontal a la vista">Fantoma 13 · pared lateral</button><button data-v="ph14" title="P13: superficie de TC sin deformar, referencias originales y material experimental">Fantoma 14 · P13 experimental</button><button data-v="ct">TC del paciente</button></div>
     <div id="ctBox" style="display:none">
       <div class="row"><button id="btnFolder">📁 Carpeta DICOM</button><button id="btnFiles">🗂 Archivos / .zip</button></div>
       <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -873,7 +873,8 @@ const PH3 = new URLSearchParams(location.search).get('fantoma') === '3';
 const PH4 = new URLSearchParams(location.search).get('fantoma') === '4';
 const PH5 = new URLSearchParams(location.search).get('fantoma') === '5';   // septum desviado con espolón (septoplastia)
 const PH6 = new URLSearchParams(location.search).get('fantoma') === '6';   // poliposis nasosinusal (base Human Atlas)
-const PH7 = new URLSearchParams(location.search).get('fantoma') === '7';   // TC real (CT-SCOPE P13) con referencias, atlas y cornetes afinados
+const PH14 = new URLSearchParams(location.search).get('fantoma') === '14';
+const PH7 = new URLSearchParams(location.search).get('fantoma') === '7' || PH14;   // TC real (CT-SCOPE P13) con referencias, atlas y cornetes afinados
 const PH8 = new URLSearchParams(location.search).get('fantoma') === '8';   // septum en L con luxación caudal y espolones bilaterales (septoplastia)
 const SEPT_ON = PH5 || PH8;   // septum con desviación, espolón(es) y colgajos mucopericóndricos
 const PH9 = new URLSearchParams(location.search).get('fantoma') === '9';   // variantes de la vía de drenaje (concha bullosa, Haller, Onodi) sobre la base Human Atlas
@@ -3330,7 +3331,7 @@ const LM_TYPES = {
   other: ['Marca docente', 0, 0xffffff, '', 0]
 };
 $('#lmType').innerHTML = Object.entries(LM_TYPES).map(([k, v]) => `<option value="${k}">${v[0]}${v[1] ? ' (riesgo)' : ''}</option>`).join('');
-const ctMat = patchCut(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38, metalness: 0, side: THREE.DoubleSide, map: mucoTex, bumpMap: bumpTex, bumpScale: 1.0 }));
+const ctMat = patchCut(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: PH14 ? 0.28 : 0.38, metalness: 0, side: THREE.DoubleSide, map: mucoTex, bumpMap: bumpTex, bumpScale: PH14 ? 0.22 : 1.0 }));
 { const prev = ctMat.onBeforeCompile; ctMat.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.78, 0.6, 0.52);'); }; ctMat.customProgramCacheKey = () => 'ctmat'; }
 
 const ctStatus = (t) => { $('#ctStatus').innerHTML = t; };
@@ -3536,6 +3537,7 @@ async function buildMesh() {
     const X = geo.pos[v] - geo.nrm[v] * 1.1, Y = geo.pos[v + 1] - geo.nrm[v + 1] * 1.1, Z = geo.pos[v + 2] - geo.nrm[v + 2] * 1.1;
     const hu = sampleC(X, -Z, Y), t = THREE.MathUtils.clamp((hu - 150) / 450, 0, 1), fat = hu > -200 && hu < -40 ? 1 : 0;
     col[v] = 0.86 + 0.05 * t; col[v + 1] = 0.46 + 0.16 * t + 0.25 * fat; col[v + 2] = 0.43 + 0.13 * t - 0.15 * fat;
+    if (PH14) { col[v] = 0.82 + 0.12 * t; col[v + 1] = 0.39 + 0.34 * t + 0.19 * fat; col[v + 2] = 0.37 + 0.30 * t - 0.10 * fat; }
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(geo.pos, 3));
@@ -3918,7 +3920,7 @@ async function loadCT(files, pre) {
     const vol = buildVolume(slices);
     const cr = cropHead(vol);
     Object.assign(CT, cr); CT.cur = null; if (typeof setFree === "function") setFree(false, true);
-    if (typeof F7 !== 'undefined' && F7) { if (F7.pending) { F7.pending = false; F7.active = true; f7Turbinates(); } else if (F7.active) f7Leave(); }
+    if (typeof F7 !== 'undefined' && F7) { if (F7.pending) { F7.pending = false; F7.active = true; if (!PH14) f7Turbinates(); } else if (F7.active) f7Leave(); }
     CT.landmarks.forEach(l => { ctGroup.remove(l.mesh); l.el && l.el.remove(); }); CT.landmarks = []; renderLmList();
     await rebuildCT();
     if (CT.src) $('#caseName').value = CT.src.label;
@@ -3966,12 +3968,12 @@ function setModel(m) {
   resetCuts(); setXray(state.xray); placeAnatomy(); lookKey = '__';
   if (m === 'ct') placeScopeStart(); else goTo(TOUR[0]);
 }
-function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; if (id === 'model' && v === 'generic' && PH10) v = 'ph10'; if (id === 'model' && v === 'generic' && PH11) v = 'ph11'; if (id === 'model' && v === 'generic' && PH12) v = 'ph12'; if (id === 'model' && v === 'generic' && PH13) v = 'ph13'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segOn(id, v) { if (id === 'model' && v === 'ct' && PH7) v = PH14 ? 'ph14' : 'ph7'; if (id === 'model' && v === 'generic' && PH2) v = 'ph2'; if (id === 'model' && v === 'generic' && PH3) v = 'ph3'; if (id === 'model' && v === 'generic' && PH4) v = 'ph4'; if (id === 'model' && v === 'generic' && PH5) v = 'ph5'; if (id === 'model' && v === 'generic' && PH6) v = 'ph6'; if (id === 'model' && v === 'generic' && PH8) v = 'ph8'; if (id === 'model' && v === 'generic' && PH9) v = 'ph9'; if (id === 'model' && v === 'generic' && PH10) v = 'ph10'; if (id === 'model' && v === 'generic' && PH11) v = 'ph11'; if (id === 'model' && v === 'generic' && PH12) v = 'ph12'; if (id === 'model' && v === 'generic' && PH13) v = 'ph13'; document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#model button').forEach(b => b.onclick = () => {
   if (b.dataset.v === 'ph1') { location.href = 'basico.html'; return; }
   if (b.dataset.v === 'ct') { $('#ctBox').style.display = 'block'; if (CT.mesh) setModel('ct'); else segOn('model', 'ct'); }
-  else if (b.dataset.v === 'ph7' && PH7) { if (CT.mesh) setModel('ct'); }
-  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12', ph13: '13' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12', ph13: '13' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
+  else if (((b.dataset.v === 'ph7' && PH7 && !PH14) || (b.dataset.v === 'ph14' && PH14))) { if (CT.mesh) setModel('ct'); }
+  else if (({ ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12', ph13: '13', ph14: '14' }[b.dataset.v] || null) !== (new URLSearchParams(location.search).get('fantoma') || null)) { const u = new URL(location.href), f = { ph2: '2', ph3: '3', ph4: '4', ph5: '5', ph6: '6', ph7: '7', ph8: '8', ph9: '9', ph10: '10', ph11: '11', ph12: '12', ph13: '13', ph14: '14' }[b.dataset.v] || null; if (f) u.searchParams.set('fantoma', f); else u.searchParams.delete('fantoma'); location.href = u.toString(); }
   else setModel('generic');
 });
 $('#btnFolder').onclick = () => $('#inFolder').click();
@@ -4097,7 +4099,7 @@ $('#btnCaseLoad').onclick = async () => {
     state.busy = true; $('#ctBox').style.display = 'block';
     const worker = async () => { while (i0 < c.files.length) { const i = i0++; try { const r = await fetch(E.base + encodeURI(c.dir + c.files[i])); if (!r.ok) throw 0; bufs[i] = new Uint8Array(await r.arrayBuffer()); } catch (e) { fail++; } if (++done % 10 === 0) ctStatus(`Descargando ${c.id} desde el repositorio de CT-SCOPE… ${done}/${c.files.length}`); } };
     try { await Promise.all(Array.from({ length: 8 }, worker)); } finally { state.busy = false; }
-    if (fail > c.files.length * 0.1) { ctStatus(fail === c.files.length ? `⚠ No se pudo conectar con el repositorio de CT-SCOPE. Si estás en la vista previa dentro de Claude, abrí el simulador desde el link de GitHub (sebaaragon1977.github.io/simulador-cens).` : `⚠ No se pudieron descargar ${fail} cortes de ${c.id}. Revisá la conexión.`); return; }
+    if (PH14 ? fail > 0 : fail > c.files.length * 0.1) { ctStatus(fail === c.files.length ? `⚠ No se pudo conectar con el repositorio de CT-SCOPE. Si estás en la vista previa dentro de Claude, abrí el simulador desde el link de GitHub (sebaaragon1977.github.io/simulador-cens).` : `⚠ No se pudieron descargar ${fail} cortes de ${c.id}. Revisá la conexión.`); return; }
     $('#caseDesc').value = '';
     CT.src = { label: 'CT-SCOPE ' + c.id + ' (' + c.grupo + ')', cita: E.cita, lic: E.licencia };
     await loadCT(null, bufs.filter(Boolean));
@@ -6149,7 +6151,7 @@ function f7AddLm(type, pts, name, side) {
 function f7Refs() {
   const A = F7.refs; if (!A) return;
   const sym = F7.cfg.simetria_L || 0, toV = (q, m) => V(m ? 2 * sym - q[0] : q[0], q[2], -q[1]);
-  for (const mir of [false, true]) {
+  for (const mir of (PH14 ? [false] : [false, true])) {
     for (const p of A.puntos) {
       const tr = p.trayecto && p.trayecto.length ? p.trayecto : [[p.L, p.P, p.S]];
       const pts = tr.map(q => toV(q, mir)), danger = LM_TYPES[p.tipo] && LM_TYPES[p.tipo][1] > 0;
@@ -6210,14 +6212,14 @@ async function f7Load() {
     await Promise.all(Array.from({ length: 8 }, worker));
     if (fail > c.files.length * 0.1) throw new Error(fail === c.files.length ? 'no se pudo conectar con el repositorio de CT-SCOPE (abrí el simulador desde el link de GitHub)' : `faltaron ${fail} cortes; revisá la conexión`);
     state.busy = false;
-    CT.src = { label: 'Fantoma 7 · CT-SCOPE ' + c.id + ' (cornetes afinados)', cita: E.cita, lic: E.licencia };
+    CT.src = { label: PH14 ? 'Fantoma 14 · CT-SCOPE ' + c.id + ' (geometría original)' : 'Fantoma 7 · CT-SCOPE ' + c.id + ' (cornetes afinados)', cita: E.cita, lic: E.licencia };
     F7.pending = true;
     await loadCT(null, bufs.filter(Boolean));
     if (!F7.active) throw new Error('no se pudo armar la TC');
     f7Refs();
-    try { await f7Atlas(); } catch (e) { console.warn(e); $('#haLeg').textContent = 'No se pudo cargar la capa Human Atlas (' + e.message + ').'; }
+    try { if (!PH14) await f7Atlas(); else $('#haLeg').textContent = 'Fantoma 14: sólo referencias originales; atlas deformado desactivado.'; } catch (e) { console.warn(e); $('#haLeg').textContent = 'No se pudo cargar la capa Human Atlas (' + e.message + ').'; }
     setModel('ct');
-    toast('Fantoma 7: TC real (CT-SCOPE P13) con los cornetes inferior y medio afinados, tus referencias marcadas (fosa derecha; en la izquierda, espejadas) y la capa Human Atlas llevada a esta TC. Con "Estructuras de riesgo" se ven las referencias y el atlas por transparencia.', 11000);
+    if (PH14) toast('Fantoma 14 experimental: P13 sin afinamiento de cornetes ni referencias espejadas. Superficie de TC, no segmentación individual validada.', 11000); else toast('Fantoma 7: TC real (CT-SCOPE P13) con los cornetes inferior y medio afinados, tus referencias marcadas (fosa derecha; en la izquierda, espejadas) y la capa Human Atlas llevada a esta TC. Con "Estructuras de riesgo" se ven las referencias y el atlas por transparencia.', 11000);
   } catch (e) { console.error(e); state.busy = false; ctStatus('⚠ Fantoma 7: ' + e.message); toast('No se pudo armar el fantoma 7: ' + e.message, 7000, true); }
 }
 if (PH7) { $('#haBox').style.display = 'block'; $('#chkHA').onchange = f7AtlasApply; }
@@ -6235,7 +6237,7 @@ if (PH6) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · 
 if (PH4) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma Human Atlas'; setTimeout(() => toast('Fantoma Human Atlas: la fosa del Fantoma 2 con la órbita (globo, rectos, oblicuo superior), el nervio óptico, la carótida interna y la basilar ubicados según Z-Anatomy. La capa de mallas reales (vasos, senos cavernosos, pares craneales, hipófisis, quiasma) se activa en el panel; con rayos X se ven por transparencia.', 10000), 800); }
 if (PH10) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 10 (mucocele frontal)'; setTimeout(() => toast('Fantoma 10: celda frontal supraorbitaria (Kuhn III) y mucocele frontal de pared delgada. Keros III: fresá en capas.', 6000), 400); }   // >>> receso-frontal v2
 if (PH11) { segOn('model', 'generic'); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 11 (mucocele esfenoidal)'; setTimeout(() => toast('Fantoma 11: mucocele esfenoidal con dehiscencia del canal óptico. Probá Cirugía guiada → Mucocele, con modo prueba.'), 600); }
-if (PH7) { $('h1').textContent = 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); setTimeout(f7Load, 300); }
+if (PH7) { $('h1').textContent = PH14 ? 'EndoNasal 3DSim · Fantoma 14 (P13 experimental)' : 'EndoNasal 3DSim · Fantoma 7 (TC real)'; segOn('model', 'ct'); setTimeout(f7Load, 300); }
 if (PH2) { segOn('model', 'generic'); setAtlas(true); $('h1').textContent = 'EndoNasal 3DSim · Fantoma 2'; setTimeout(() => toast('Fantoma 2: proporciones del promedio de TC normales. Etmoides más corto (bulla grande, receso retrobullar corto, lamela basal oblicua a ~11 mm del esfenoides) y arterias etmoidales según la regla 24-12-6. Colores de atlas activados (podés pasar a mucosa).', 9000), 800); }
 /* ---- ganchos para los módulos de fantomas (fantomas/*.js): sólo funciones y datos del simulador ----
    Cada módulo recibe CENS_CTX en init() y registra sus funciones por cuadro en CENS_FRAME. */
